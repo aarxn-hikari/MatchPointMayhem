@@ -4,6 +4,12 @@
 
 A controller-first arcade tennis roguelite. This is a clean rebuild from the uploaded GDD and sprite references; no code from the earlier HTML prototype is reused.
 
+## Offline snapshots
+
+Download the raw [playable game](offline/Mayhem-Animated.html) or [animation room](offline/Animation-Room.html) and open it in a browser. Both snapshots embed all required artwork. The snapshots correspond to the animation update in `debeaca`. For subsequent source changes use the build commands below.
+
+The [PNG masters](assets/masters/) are the editable sources for the six characters, stadium, animated spectators and equipment. The runtime uses the smaller [WebP atlases](assets/animations/). The [art study](docs/Art-Study.md) records the earlier design work.
+
 ## Current architecture
 
 - **TypeScript gameplay core** — deterministic 60 Hz fixed-step simulation, court-space ball physics, scoring, opponent behavior, character data, item data and run state.
