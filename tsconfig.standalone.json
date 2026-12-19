@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2020", "module": "none", "lib": ["ES2020", "DOM"],
+    "strict": true, "skipLibCheck": true, "outFile": "build/standalone-runtime.js",
+    "removeComments": true, "noEmitOnError": true
+  },
+  "files": ["src/core/Engine.ts", "src/standalone/StandaloneApp.ts"]
+}

@@ -1,0 +1,275 @@
+Match Point Mayhem — Game Design Document
+Working title · Draft v0.1 · December 2026
+1. High Concept
+Pitch. An arcade tennis roguelite in fixed isometric view. A run is a tour through increasingly absurd courts. Before every game the rules get shuffled (random court modifiers, objects and pickups). Between matches you draft rackets, shoes, charms and ball mods until your build is either gloriously broken or one bad roll from collapsing.
+• Genre: Arcade sports / roguelite
+• Platform: Browser first (HTML5 Canvas), keyboard + gamepad. The design is engine-agnostic and can move to desktop or mobile later.
+• Camera: Fixed 2:1 isometric, no rotation
+• Session length: game ≈ 45 s · match ≈ 3–4 min · run ≈ 35–45 min
+• Players: 1 (local versus is a stretch goal)
+• Tone: Cartoon, loud, cheeky. Fans, referees and rivals all have personality.
+Design pillars
+1.  Easy to play, deep to build. Three buttons and a stick. Depth comes from timing and from the build.
+2.  Every game rewrites the rules. No two games on the same court feel the same.
+3.  Readable chaos. However wild it gets, the player must always see where the ball will land. Shadows, markers and telegraphs come first, VFX second.
+4.  Short and repeatable. One more run, always.
+5.  The stadium is alive. Fans, referees and ball kids react to the match and affect it.
+Touchstones: Windjammers (arcade feel), Mario Tennis (readable shot system), Balatro (stacking and synergies), Hades and Slay the Spire (run structure and rewards).
+2. Core Loops
+• Rally (seconds): read the ball shadow → move → time the swing → pick a shot → place it → fill Hype.
+• Game (≈45 s): a Game Roll shuffles modifiers and objects → play to 4 points → grab pickups on the way.
+• Match (3–4 min): win 3 games before the opponent does.
+• Run (35–45 min): branching tour map, 3 circuits, each ending in a boss. Win matches to earn coins and draft items.
+• Meta: trophies unlock characters, starter kits, new items in the pool and higher difficulty.
+3. Match Rules and Scoring
+• A game is first to 4 points (15 / 30 / 40 / Game labels). At 3–3 it is a golden point: next point wins, no advantage.
+• A match is first to 3 games (5 games maximum). No tiebreaks needed.
+• Serve alternates every game. The server alternates sides every point, as in real tennis.
+• Two serves per point. A double fault gives the point to the opponent. Net-cord balls stay in play.
+• Lives: a run starts with 3 lives, shown as tennis balls. Losing a match costs 1 life and you replay it against the same opponent with a fresh set of Game Rolls. At 0 lives the run ends. Higher Heat levels start with fewer lives.
+• Arcade scoring (optional mode, first to 7 points) for quick play and training.
+4. Moment-to-Moment Gameplay
+4.1 Controls
+• Move: 8 directions, screen-relative by default (converted to court axes with the inverse projection). Optional court-relative scheme.
+• A – Drive: flat or topspin depending on timing and movement. Hold to charge power.
+• B – Slice: low, slow, skidding ball. A short slice near the net becomes a drop shot.
+• X – Lob: high arc over a net player.
+• Dash (shoulder button / Shift): short burst that costs stamina.
+• Special (Space / trigger): Hype Shot when the Hype meter is full, otherwise uses the equipped consumable.
+• Aim: direction held at the moment of impact, plus where you stand relative to the ball.
+• Smash: automatic when A is pressed under a high ball in the overhead zone.
+4.2 Shots
+• Drive: fast, medium arc. Topspin makes it dip and kick forward on the bounce.
+• Slice: low and floaty. Skids on grass, dies on clay. Hard to attack.
+• Lob: high, slow, deep. Beats net players, weak against smashes.
+• Drop shot: short and soft. Needs good timing or the ball sits up.
+• Smash: overhead power, the biggest threat to the opponent’s footing.
+• Volley: no-bounce block near the net. Fast reactions, small reach.
+• Hype Shot: unique per character, always lands in play and ignores court objects.
+4.3 Timing and Perfect Hits
+Each swing is judged against the ball’s ideal contact point.
+• Early / Late: weaker, less accurate, extra spin variance.
+• Good: normal.
+• Perfect: a few frames wide. Triggers hit-stop, a ring VFX and a small screen pulse, adds Hype, and fires every on-perfect item effect. The Perfect window is a core stat that items can grow.
+4.4 Serving
+Press A to toss, press again near the apex. Closer to the apex means more power and accuracy. Hold a direction to aim. Perfect serves can become aces: the receiver gets a short reaction window that items can shrink.
+4.5 Stamina
+Dash and charged shots cost stamina. It regenerates faster when standing still and slower on bad surfaces. Empty stamina means slower movement for 2 s. Stamina is a build stat (shoes, charms).
+4.6 Hype
+A shared crowd-energy meter. It fills on Perfect hits, long rallies, winning points and fan reactions. When full, the Hype Shot unlocks and the crowd gets louder. Some items convert Hype into effects. Hype drains when you lose points.
+4.7 Ball Physics (simulation spec)
+The ball is a 3D point (x, y, z) with velocity and spin, simulated at a fixed 60 Hz step and drawn through the isometric projection. A shadow always stays on the ground at (x, y).
+• Gravity on z, light air drag, Magnus-style curve from sidespin, bounce restitution and friction from the surface.
+• Topspin dips faster and kicks forward on the bounce. Slice floats, then skids low.
+• Starting surface values (to be tuned): Hard e=0.78 / friction 0.90 · Clay e=0.72 / 0.80 · Grass e=0.62 / 0.92 · Ice e=0.70 / 0.99 · Sand e=0.50 / 0.70.
+• Ball mods and court modifiers only change these parameters or hook into events (bounce, hit, net).
+4.8 Readability Rules
+• The ball always has a ground shadow, and a landing marker appears after the opponent’s hit.
+• When the ball is high, it renders on a top layer so players and crowd never cover it.
+• Every hazard is telegraphed at least 0.5 s before it activates.
+• Hit-stop of 3–5 frames on Perfect hits. Screen shake is limited and optional.
+• Markers use shape and color (colorblind safe).
+5. Isometric and Court Specification
+• Projection: 2:1 dimetric, tile = 48 × 24 px.
+    ◦ screenX = originX + (x − y) · 24
+    ◦ screenY = originY + (x + y) · 12 − z · zScale
+• Axes: x runs across the court (0–10), y runs along it (0–22). The net sits at y = 11. The near baseline is y = 22 (bottom-left of the screen), the far baseline is y = 0 (top-right).
+• Depth sort: by (x + y), then z. Dynamic objects (players, ball, front-row fans) re-sort every frame.
+• Court size: 10 × 22 playable tiles plus a 2-tile run-off on every side (14 × 26 total, about 960 × 480 px at base scale). That leaves room for stands, scoreboard and HUD inside 1280 × 720.
+• Facing: the near player faces NE, the far player faces SW. Sprites need 4 diagonal facings; left-handed players use horizontal flips.
+• Lines: baseline, singles sidelines, service lines, center service line, center mark. In/out is resolved in court space, never in screen space.
+• Camera: fixed, with a small zoom pulse on Hype Shots.
+6. Run Structure
+• 3 circuits, each with 5 nodes and a boss. Branching map (Slay the Spire style) generated from a seeded RNG, so runs can be shared and a daily seed is possible.
+• Circuit 1 – Local Courts (clay, hard, grass): friendly modifiers, teaches the rules.
+• Circuit 2 – National Tour (indoor, sand, rooftop, night): modifiers get stranger.
+• Circuit 3 – Grand Slam Chaos (ice rink, volcano, space station): extreme rules, elites everywhere.
+• Node types: Match · Elite Match (harder opponent, better reward) · Pro Shop · Training (upgrade an item or stat) · Physio (restore a life or gain a stamina bonus) · Event (risk/reward story choice) · Boss.
+• Match rewards: coins plus a draft of 1 item out of 3 (rarity weighted by Luck), with an optional Curse deal for bonus rewards.
+• Heat 0–10: each level adds a rule (fewer lives, stronger AI, more hecklers, forced curses, and so on).
+7. The Game Roll (per-game randomization)
+Before every game, not only every match, the game rolls three things:
+1.  Court Modifier: 1 per game, shown on a card. Sometimes you pick 1 of 2–3.
+2.  Court Objects: 0–3, placed on the court following tile rules.
+3.  Pickup table: which orbs and crates can spawn this game.
+Everything lasts until the game ends. Some items let you reroll, ban, or choose from the roll.
+Court Modifiers (starter list)
+• Wind: constant gust that changes direction every 3 points.
+• Rain: slippery tiles, slower ball, puddles.
+• Night Match: spotlights; the ball is only lit near light zones, markers always visible.
+• Low Gravity: floaty ball, longer rallies, higher smashes.
+• Mud Patches: slowing zones on the court.
+• Trampoline Tiles: the ball bounces 1.5× higher on those tiles.
+• Ice Sheet: low friction for players.
+• Double Ball: two balls in play.
+• Shrinking Court: lines close in as the rally grows.
+• Pulsing Net: net height oscillates.
+• Fog: the far half fades unless you are near the net.
+• Lava Cracks: tiles erupt on a telegraphed timer.
+• Pinball Mode: sideline bumpers deflect the ball and score bonus coins.
+• Heckler Hour: fans throw junk onto the court.
+• Golden Hour: coin drops doubled, golden ball is 10% slower (positive).
+Court Objects
+• Cones (deflect the ball), Barrels (explode when hit by a fast ball), Bumpers (pinball), Trampoline pads, Teleport pads (ball enters one, exits the other), Mystery Crates (break for a pickup), Banana Peel (slips the player), Sprinkler (wet area), Ball Machine (fires an extra ball now and then), Magnet Pad (pulls the ball), Pillars and Statues (block movement and ball), Spinner Wheel (random effect when hit).
+Pickups (temporary boosts)
+• Power Orb: next 3 shots +power.
+• Speed Orb: +move speed for 1 point.
+• Giant Orb: giant racket hitbox for 1 point.
+• Freeze Orb: freezes the opponent’s feet for 2 s.
+• Shield Orb: blocks the next opponent special or hazard hit.
+• Multi Orb: next serve launches 2 balls.
+• Coin Orb: coin burst.
+• Chaos Orb: random effect, good or bad.
+Pickups are collected by touching them or by hitting the ball into them. Opponents can collect them too.
+8. Build System
+8.1 Slots
+• Racket × 1 (base stats and a signature trait)
+• Shoes × 1
+• Charms × 3 (passives; more slots can be unlocked or bought)
+• Ball Mod × 1 (changes how the ball behaves)
+• Consumables × 3 (single use, activated with Special)
+• Curses × unlimited (forced, or taken for rewards)
+8.2 Stats
+Power · Control · Speed · Spin · Stamina · Reach · Luck (drop quality and crits) · Perfect Window
+8.3 Rarity
+Common · Rare · Epic · Legendary · Cursed (big reward, real downside). Rarity weights shift with Luck and circuit.
+8.4 Synergy Tags
+Fire · Ice · Electric · Chaos · Speed · Power · Spin · Crowd · Coin. Items carry 1–2 tags, and tag thresholds grant set bonuses (for example, 3 Fire items make the ball leave a permanent burning trail).
+8.5 Starter Item Lists
+Rackets
+• Wooden Classic (Common): wide sweet spot, no downside.
+• Frying Pan (Rare): Perfect hits briefly stun the opponent; −Spin.
+• The Mirror (Rare): reflects the opponent’s special shot back once per game.
+• Giant Racket (Epic): huge hitbox, −Speed, slower shots.
+• Twin Strings (Epic): every 5th hit sends two balls.
+• Plasma Strings (Epic): charged shots leave an electric trail that zaps the opponent who crosses it.
+• Lightning Rod (Legendary): Perfect hits strike a random tile on the opponent’s side and stun whoever stands near it.
+• Pocket Black Hole (Legendary): slice shots bend toward the center of the opponent’s court and slow down mid-air.
+Shoes
+• Sneakers (Common): +Speed.
+• Clay Cleats (Common): no slow on clay, can slide into shots.
+• Spiked Soles (Rare): immune to ice, mud and wet tiles.
+• Slippery Soles (Rare): momentum sliding, +Speed, −Control.
+• Rocket Heels (Epic): dash goes farther and leaves a burning trail.
+• Moon Boots (Epic): jump to reach high balls and smash from farther away.
+Charms
+• Lucky Headband (Common): +Perfect window.
+• Sweatband of Fury (Common): +25% Hype gain.
+• Ball Kid Buddy (Common): shows the landing marker 0.3 s earlier.
+• Lucky Penny (Common): +20% coins.
+• Coach’s Whistle (Common): start every game with 25% Hype.
+• Rally Cap (Rare): each consecutive return in a rally adds +2% power, resets after the point.
+• Sunglasses (Rare): immune to blind and flash effects, +Luck.
+• Energy Drink (Rare): faster stamina regen, but random aim jitter.
+• Underdog Badge (Rare): stat bonus while behind on the scoreboard.
+• Sponsor Patch (Rare): Sponsor Deals pay double.
+• Streak Wristband (Epic): win 3 points in a row and the next serve is a guaranteed ace.
+• Fan Club Card (Epic): crowd cheers grant a random temporary stat each game.
+Ball Mods
+• Fuzzy Classic: baseline.
+• Heavy Ball: slow, big bounce, knocks the opponent back.
+• Fire Ball: leaves burning tiles that slow the opponent.
+• Ice Ball: Perfect hits freeze the opponent’s feet.
+• Magnet Ball: slight homing toward corners.
+• Ghost Ball: flickers invisible for the opponent near the net.
+• Decoy Ball: splits into 3 on the opponent’s first bounce, only one is real.
+• Gravity Ball: low gravity, floaty arcs.
+• Golden Ball: pays coins on every rally hit, slightly slower.
+Consumables
+• Energy Gel: full stamina.
+• Slow-Mo Soda: slows time for the opponent for 3 s.
+• Smoke Bomb: obscures the opponent’s half briefly.
+• Challenge Flag: forces a replay of the last point.
+• Bribe Envelope: the next referee call goes your way.
+• Crowd Wave: instantly fills Hype.
+• Warp Sneaker: teleport to the ball’s landing spot.
+• Reroll Ticket: reroll the next Game Roll.
+Curses (each one pays a reward: coins, a rarity bump or an extra slot)
+• Slippery Court: all tiles behave like ice.
+• Heckler Squad: fans throw junk onto the court more often.
+• Blind Referee: 10% of line calls are wrong.
+• Cursed Ball: the ball gets heavier with every hit in a rally.
+• Butterfingers: 5% chance to whiff any swing.
+• Stage Fright: Hype drains faster.
+• Sponsor’s Demand: land X Perfect hits per match or lose coins.
+8.6 Data Format
+Every item is data: id, name, slot, rarity, tags, stat modifiers, and a list of hooks on game events (onServe, onHit, onPerfectHit, onBounce, onNetCord, onPointWon, onPointLost, onGameStart, onGameEnd, onPickup). Effects are small reusable functions (addStat, spawnObject, applyStatus, addCoins, modifyBall). That keeps content cheap to add and easy to balance.
+9. Characters (placeholder names)
+Three start unlocked, three are earned with trophies.
+• Rex (Rookie): balanced all-rounder. Passive: Second Wind (winning a point restores stamina). Hype Shot: Cannonball, a flat, fast ball that cannot be intercepted on its first bounce.
+• Coco: speedster, low power. Passive: dash recharges 30% faster. Hype Shot: Blur, a dash to the ball with an automatic Perfect hit.
+• Titan: heavy hitter, slow. Passive: power shots push the opponent back. Hype Shot: Earthquake Smash, which stuns the opponent’s half.
+• Mimi: spin and trickery. Passive: slices and drops add spin variance on the opponent’s side. Hype Shot: Curveball, an S-shaped mid-air curve.
+• Professor Net: volley specialist with huge reach at the net. Passive: volleys give double Hype. Hype Shot: Brick Wall, 3 s of automatic Perfect volleys.
+• Lucky: chaos and luck. Passive: pickups spawn 50% more often. Hype Shot: Jackpot, a random hit effect pulled from the whole item pool.
+10. Opponents and AI
+Archetypes: Baseliner, Serve and Volleyer, Moonballer, Power Hitter, Trickster, Counter-Puncher, The Wall (returns everything, rarely attacks), Twins (two bodies, one mind).
+Elites: an archetype plus a unique item or ability, with a guaranteed rare drop.
+Bosses
+1.  Coach Cannonball (Circuit 1): massive serve, calls in ball machines.
+2.  The Umpire (Circuit 2): a boss referee who makes bad calls and hands out Penalties (small debuffs). Challenges can overrule him.
+3.  Zenith, the Eternal Champion (Circuit 3): copies a weaker version of your current build and changes the court between three phases.
+AI parameters: reaction delay, movement speed, error rate, shot-selection weights (aggressive, safe, trick), recovery position, special usage. The AI never cheats on ball physics; difficulty scales through parameters and loadouts. Powerful shots have clear wind-up tells so skilled players can read them.
+11. Referees
+• Chair Umpire: announces scores, warnings and penalties, and reacts to big plays.
+• Line Judges: visibly call IN or OUT. They can be hit by balls (comedy, and the point may be replayed as a let).
+• Challenge system (Hawk-Eye): 2 challenges per match. A contested call triggers a slow-motion replay. Winning keeps the challenge and gives Hype, losing spends it. Items can add challenges or let you challenge for coins.
+• Call accuracy is a stat: 100% by default, lowered by curses such as Blind Referee, and shifted by bribe items.
+• Ball Kids: fetch balls, and become a hazard under certain modifiers.
+12. Fans and Crowd
+• Fan Blocks (home, neutral, away) react to who is winning. The home block boosts Hype, the away block boos and drains it.
+• Reactions: cheer, boo, wave, phone flash (a visual distraction when a Heckler effect is active), throwing items onto the court (feeds the pickup and hazard tables), signs, mascots.
+• Crowd size and style scale with the circuit, from an empty clay club to a packed neon arena.
+• Crowd noise drives the adaptive audio.
+• Performance: the crowd is drawn as batched tiles with a small number of animated hero fans.
+13. Economy and Meta-Progression
+• Coins: earned per point, rally bonuses and match rewards. Spent at Pro Shops, on rerolls and on curse removal.
+• Sponsor Deals: optional per-match objectives (for example, 3 Perfect hits in one game) that pay coins or items.
+• Trophies (meta currency): awarded per run by progress. They unlock characters, starter rackets, cosmetics and new items in the pool.
+• Collection log: items seen and wins per item.
+• Heat levels and a daily seed for replay value.
+14. Art Direction
+• Pixel art with chunky cartoon proportions (head about 1/3 of body height, oversized hands and rackets) for readability.
+• Fixed light from the top-left, shadows toward the bottom-right. One shared shading ramp and a master palette of 48 colors or fewer. Each surface owns a hue family so courts are recognizable at a glance.
+• Base sizes: tile 48 × 24 · character cell 96 × 96 · referee 64 × 80 · fan 32 × 40 · ball 8 × 8 plus shadow · item icons 32 × 32 · particles 8–48 px.
+• Asset summary (the AI generation prompt covers the details):
+    ◦ Courts: 8–10 surfaces, lines, nets, stands and props
+    ◦ Characters: 6 players, 8 opponent archetypes, 3 bosses
+    ◦ Referees: chair umpire, line judge, ball kids
+    ◦ Fans: 8 base variants plus mascots
+    ◦ Balls: base, 10 mod skins, trails
+    ◦ Rackets: 12+
+    ◦ Items: about 70 icons
+    ◦ Particles: about 30 effect strips
+15. Audio
+• Music: upbeat arcade funk and chiptune hybrid, one theme per circuit, 3 adaptive layers driven by Hype (base, then drums, then lead).
+• SFX priorities: ball hit (several variants per shot type, a distinct Perfect hit), bounce per surface, net, line calls, crowd layers (murmur, cheer, boo, gasp), UI, item pickup, rarity stingers.
+• Voice: short announcer lines, referee callouts and player grunts (optional).
+16. UI / UX
+• HUD: in-world scoreboard plus compact overlay, Hype bar, stamina, lives, item bar, consumable slots, and the Game Roll card at the start of each game.
+• Screen flow: Title → Character select → Tour map → Match intro → Match → Reward draft → Shop or Event → Run summary → Meta unlocks.
+• Item tooltips: short text, tag icons and stat deltas.
+• Accessibility: remappable keys, colorblind modes, reduced screen shake, toggle-to-charge, and a slow-motion training mode.
+17. Technical Notes
+• Fixed 60 Hz simulation with interpolated rendering. Deterministic sim and seeded PRNG so seeds, replays and daily runs work.
+• Systems: input, ball physics, collision (court space), AI, event bus (hooks), item and effect system, Game Roll generator, tour map generator, iso renderer, audio mixer, save.
+• Data-driven content (JSON): items, modifiers, objects, opponents, characters.
+• Draw order: floor → lines → shadows → depth-sorted objects, players and ball → particles → UI.
+• Rendering: sprite atlases plus JSON animation data (frame counts, fps, pivot at the feet).
+• Save: run state and meta progress in local storage or a file.
+• Budget: 60 FPS on a mid-range laptop, under 50 MB of assets.
+• Debug tools: item spawner, forced Game Roll, AI speed control, seed viewer.
+18. Scope and Roadmap
+1.  Prototype (core feel): one court, ball physics, 2 shots, a baseliner AI, ball shadow. Goal: tennis is already fun with zero items.
+2.  Vertical slice: full shot set, Perfect hits, Hype, 1 character, 15 items, 5 modifiers, 3 objects, 1 circuit (5 matches plus a boss), placeholder art.
+3.  Alpha: 3 circuits, 6 characters, 60 items, full Game Roll, referees and fans, meta progression, first-pass art and audio.
+4.  Beta: balancing, daily seed, accessibility, performance, juice polish.
+5.  Launch: content lock, bug fixing, store page.
+MVP definition: one full run is completable and replayable, with meaningful build variety between runs.
+19. Risks and Open Questions
+• Ball readability in isometric depth. Mitigation: shadow, landing marker, top layer for high balls.
+• Isometric controls. Screen-relative vs court-relative needs an early playtest.
+• Item balance explosion. Mitigation: tags, caps and data-driven tooling.
+• Asset volume (4 facings × many animations). Mitigation: modular layers, flipping, shared rigs.
+• Open: should the Game Roll modifier be random or pickable? Do lives refill between circuits? Is doubles mode worth it?
+• Open: platform and monetization.

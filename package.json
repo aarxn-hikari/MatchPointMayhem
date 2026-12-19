@@ -1,0 +1,38 @@
+{
+  "name": "match-point-mayhem",
+  "version": "0.2.0",
+  "private": true,
+  "description": "A controller-first arcade tennis roguelite built with TypeScript and PixiJS.",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "build:core": "tsc -p tsconfig.core.json",
+    "test:smoke": "npm run build:core && npm run build:standalone && node scripts/smoke-test.cjs",
+    "build:standalone-runtime": "tsc -p tsconfig.standalone.json",
+    "build:standalone": "npm run build:standalone-runtime && node scripts/build-standalone.cjs",
+    "dev": "npm run build:core && vite",
+    "build": "npm run build:core && vite build && npm run build:standalone",
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:dev": "electron .",
+    "package:windows": "npm run build && electron-builder --win",
+    "package:linux": "npm run build && electron-builder --linux"
+  },
+  "dependencies": {
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "electron": "45.8.2",
+    "electron-builder": "^26.0.12",
+    "typescript": "^5.9.3",
+    "vite": "8.4.4"
+  },
+  "build": {
+    "appId": "com.matchpointmayhem.game",
+    "productName": "Match Point Mayhem",
+    "directories": { "output": "release" },
+    "files": ["dist/**/*", "electron/**/*", "package.json", "node_modules/**/*"],
+    "win": { "target": ["nsis", "zip"] },
+    "linux": { "target": ["AppImage", "tar.gz"], "category": "Game" }
+  }
+}
