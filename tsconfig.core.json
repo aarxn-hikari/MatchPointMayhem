@@ -4,5 +4,5 @@
     "strict": true, "skipLibCheck": true, "outFile": "public/core.js",
     "removeComments": true, "noEmitOnError": true
   },
-  "files": ["src/core/Engine.ts"]
+  "files": ["src/core/Engine.ts", "src/render/Motion.ts"]
 }

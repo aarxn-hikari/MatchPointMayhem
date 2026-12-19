@@ -17,7 +17,7 @@ namespace MPM {
   export interface ItemDef { id: string; name: string; slot: ItemSlot; rarity: Rarity; tags: string[]; description: string; icon: string; effect: string; value: number; cost: number; }
   export interface BuildStats { power: number; speed: number; control: number; perfectWindow: number; staminaRegen: number; hypeGain: number; coins: number; reach: number; spin: number; }
   export interface CourtDef { id: string; name: string; surface: string; base: number; line: number; accent: number; atmosphere: number; }
-  export interface Fighter { side: Side; x: number; y: number; vx: number; vy: number; stamina: number; hype: number; charge: number; chargeShot: ShotType; swing: number; dashCooldown: number; abilityCooldown: number; frozen: number; recovery: number; streak: number; facing: number; animTime: number; perfects: number; returns: number; }
+  export interface Fighter { dashUntil?:number; motion?: ShotType|'serve'|'ultimate'; motionAt?: number; side: Side; x: number; y: number; vx: number; vy: number; stamina: number; hype: number; charge: number; chargeShot: ShotType; swing: number; dashCooldown: number; abilityCooldown: number; frozen: number; recovery: number; streak: number; facing: number; animTime: number; perfects: number; returns: number; }
   export interface BallTrail { x: number; y: number; z: number; life: number; }
   export interface BallState { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; lastHitter: Side; bounces: number; lastBounceSide: Side | null; trail: BallTrail[]; fire: boolean; ghost: number; }
   export interface PointScore { player: number; rival: number; }
@@ -58,8 +58,8 @@ namespace MPM {
     {id:'stage-fright',name:'STAGE FRIGHT',slot:'charm',rarity:'Cursed',tags:['Chaos'],description:'Reward +18 coins. Hype drains faster when you miss.',icon:'curse',effect:'curseHype',value:1,cost:0}
   ];
   export const COURTS: CourtDef[] = [
-    {id:'clay',name:'SUNSET CLAY CLUB',surface:'CLAY',base:0xb85c43,line:0xffe6bb,accent:0xffb45f,atmosphere:0x242244},
     {id:'hard',name:'BLUE NEON ARENA',surface:'HARD COURT',base:0x315fae,line:0xe3faff,accent:0x52dbe6,atmosphere:0x1b1b3d},
+    {id:'clay',name:'SUNSET CLAY CLUB',surface:'CLAY',base:0xb85c43,line:0xffe6bb,accent:0xffb45f,atmosphere:0x242244},
     {id:'grass',name:'GREENHOUSE OPEN',surface:'GRASS',base:0x4c914e,line:0xf5ffd2,accent:0xc7f36b,atmosphere:0x19352f},
     {id:'volcano',name:'VOLCANIC SHOWCOURT',surface:'LAVA',base:0x45314d,line:0xffd58b,accent:0xff674e,atmosphere:0x241732}
   ];
@@ -115,7 +115,7 @@ namespace MPM {
     private playerServerFaults = 0;
     private servePerfect = false;
     private currentAim = {x:0,y:-1};
-    private inputLast: InputFrame = {moveX:0,moveY:0,aimX:0,aimY:0};
+    private pending?: InputFrame;
     private rallyPower = 0;
     private lastShotAt = 0;
     private pointSerial = 0;
@@ -137,6 +137,9 @@ namespace MPM {
 
     get stats(): BuildStats { return statsForBuild(this.state.run.items,this.state.playerCharacter); }
     get stateView(): EngineState { return this.state; }
+    restoreRoster(ids:readonly string[]):void {
+      this.state.run.unlocked=CHARACTERS.filter(c=>ids.includes(c.id)||['rex','coco','titan'].includes(c.id)).map(c=>c.id);
+    }
     setCharacter(id:string): void { const c=CHARACTERS.find(x=>x.id===id); if(c && this.state.run.unlocked.includes(id)){this.state.playerCharacter=c;} }
     setMode(mode:RunMode):void {this.state.mode=mode;this.state.run.mode=mode;this.startMatch(mode==='training'?'training':mode==='exhibition'?'exhibition':'regular');}
 
@@ -159,7 +162,7 @@ namespace MPM {
       s.message=`GAME ROLL · ${s.modifier}`;s.messageTimer=1.5;
     }
     private resetPoint():void {
-      const s=this.state;this.pointSerial++;s.player.x=(s.score.serviceSide===0?-1.9:1.9);s.player.y=20.5;s.player.vx=s.player.vy=0;s.player.charge=0;s.player.swing=0;s.player.dashCooldown=0;s.player.recovery=0;
+      const s=this.state;this.pointSerial++;s.player.motion=s.rival.motion=undefined;s.player.dashUntil=s.rival.dashUntil=0;s.player.x=(s.score.serviceSide===0?-1.9:1.9);s.player.y=20.5;s.player.vx=s.player.vy=0;s.player.charge=0;s.player.swing=0;s.player.dashCooldown=0;s.player.recovery=0;
       s.rival.x=-s.player.x*.45;s.rival.y=3.5;s.rival.vx=s.rival.vy=0;s.rival.swing=0;s.rival.charge=0;s.rival.frozen=0;
       s.ball={x:s.score.server==='player'?s.player.x:s.rival.x,y:s.score.server==='player'?20.3:3.7,z:.65,vx:0,vy:0,vz:0,spin:0,lastHitter:s.score.server,bounces:0,lastBounceSide:null,trail:[],fire:s.run.items.some(i=>i.effect==='fire'),ghost:0};
       s.serveTossed=false;s.serveCharge=0;s.serveTimer=s.score.server==='rival'?0.65:.0;s.rallyHits=0;s.pointWinner=null;s.phase='serve';
@@ -169,9 +172,23 @@ namespace MPM {
     update(realDt:number,input:InputFrame):void {
       const s=this.state;if(s.phase==='draft'||s.phase==='matchWon'||s.phase==='matchLost'||s.phase==='runOver')return;
       const dt=clamp(realDt,0,.05);this.accumulator+=dt;
-      const frame=input;
-      let ticks=0;while(this.accumulator>=this.fixedStep&&ticks<5){this.step(this.fixedStep,frame);this.accumulator-=this.fixedStep;ticks++;}
-      this.inputLast=frame;
+      // Retain edge events across high-refresh frames and consume them only once.
+      const edges=['shotPressed','shotReleased','dashPressed','specialPressed','abilityPressed'] as const;
+      const merge=(now:InputFrame,previous?:InputFrame):InputFrame=>{
+        const copy={...now};
+        for(const key of edges)copy[key]=!!(now[key]||previous?.[key]);
+        return copy;
+      };
+      const frame=merge(input,this.pending);
+      if(input.second)frame.second=merge(input.second,this.pending?.second);
+      this.pending=frame;
+      let ticks=0;
+      while(this.accumulator>=this.fixedStep&&ticks<5){
+        this.step(this.fixedStep,frame);
+        this.pending=undefined;
+        for(const key of edges){frame[key]=false;if(frame.second)frame.second[key]=false;}
+        this.accumulator-=this.fixedStep;ticks++;
+      }
       s.messageTimer=Math.max(0,s.messageTimer-dt);s.toastTimer=Math.max(0,s.toastTimer-dt);s.hitStop=Math.max(0,s.hitStop-dt);s.screenShake=Math.max(0,s.screenShake-dt*18);s.flash=Math.max(0,s.flash-dt*2.2);
       for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;p.vz-=8*dt;p.life-=dt;if(p.life<=0)s.particles.splice(i,1);}
       for(const p of [s.player,s.rival]){p.animTime+=dt;p.swing=Math.max(0,p.swing-dt);p.dashCooldown=Math.max(0,p.dashCooldown-dt);p.abilityCooldown=Math.max(0,p.abilityCooldown-dt);p.frozen=Math.max(0,p.frozen-dt);p.recovery=Math.max(0,p.recovery-dt);}
@@ -200,13 +217,13 @@ namespace MPM {
     private moveFighter(f:Fighter,mx:number,my:number,dt:number,stats:BuildStats,isHuman:boolean,dashPressed?:boolean):void {
       const s=this.state;let speed=6.25*(isHuman?stats.speed:(s.rivalArchetype.includes('POWER')?.87:1));
       if(f.frozen>0){f.vx*=.86;f.vy*=.86;return;}
-      if(dashPressed&&f.dashCooldown<=0&&f.stamina>=18){const mag=len(mx,my)||1;f.vx=(mx/mag)*speed*2.15;f.vy=(my/mag)*speed*2.15;f.dashCooldown=s.playerCharacter.id==='coco'&&isHuman?.68:1.18;f.stamina-=18;this.burst(f.x,f.y,0,isHuman?0x6cf4f0:0xff93b7,9);}
+      if(dashPressed&&f.dashCooldown<=0&&f.stamina>=18){f.dashUntil=f.animTime+.14;const mag=len(mx,my)||1;f.vx=(mx/mag)*speed*2.15;f.vy=(my/mag)*speed*2.15;f.dashCooldown=s.playerCharacter.id==='coco'&&isHuman?.68:1.18;f.stamina-=18;this.burst(f.x,f.y,0,isHuman?0x6cf4f0:0xff93b7,9);}
       else {f.vx=mx*speed;f.vy=my*speed;}
       if(f.dashCooldown<.85&&f.dashCooldown>0.5){/* short acceleration window */}
       const minY=f.side==='player'?12.8:1.0,maxY=f.side==='player'?23.0:11.2;
       const slip=s.run.curses.some(i=>i.effect==='curseSlip')?1.2:1;
       f.x=clamp(f.x+f.vx*dt,-4.35,4.35);f.y=clamp(f.y+f.vy*dt*slip,minY,maxY);
-      f.facing=f.vx===0?f.facing:Math.sign(f.vx);f.animTime+=dt;
+      f.facing=f.vx===0?f.facing:Math.sign(f.vx);
     }
     private updateServe(dt:number,input:InputFrame,stats:BuildStats):void {
       const s=this.state;
@@ -223,6 +240,7 @@ namespace MPM {
     private launchServe(side:Side,charge:number,aimX:number,aimY:number,forcedPerfect=false):void {
       const s=this.state;const from=side==='player'?s.player:s.rival;const targetX=clamp(from.x+(aimX||this.rng.next()*.6-.3)*2.6,-3.5,3.5);const targetY=side==='player'?(aimY<-.25?2.1:aimY>.25?8.3:5.2):(aimY>.25?21.4:aimY<-.25?15.8:18.8);
       const flight=1.0;const quality=forcedPerfect||Math.abs(charge-.55)<.16?'PERFECT':charge>.28?'GOOD':'EARLY';
+      s.toastTimer=0;from.motion='serve';from.motionAt=from.animTime;
       s.ball.x=from.x;s.ball.y=from.y;s.ball.z=1.1;s.ball.vx=(targetX-from.x)/flight;s.ball.vy=(targetY-from.y)/flight;s.ball.vz=9.2;s.ball.spin=0;s.ball.lastHitter=side;s.ball.bounces=0;s.ball.lastBounceSide=null;s.phase='rally';s.message=quality==='PERFECT'?'PERFECT SERVE!':'SERVE!';s.messageTimer=.7;
       if(quality==='PERFECT'){from.hype=clamp(from.hype+10*this.stats.hypeGain,0,100);this.perfectBurst(s.ball.x,s.ball.y,0);}
       if(side==='rival'){s.rival.swing=.3;}this.rivalReaction=.16;
@@ -231,6 +249,7 @@ namespace MPM {
       const s=this.state;const b=s.ball;if(s.phase!=='rally'&&s.phase!=='training')return;
       const groundDist=len(b.x-f.x,b.y-f.y);const sameSide=f.side==='player'?b.y>=11.4:b.y<=12.6;
       if(!sameSide||b.lastHitter===f.side||groundDist>3.0||b.z>5.0){if(f.side==='player'){s.message='TOO FAR!';s.messageTimer=.35;}return;}
+      f.motion=shot;f.motionAt=f.animTime;
       const idealDist=groundDist;const heightError=Math.abs(b.z-1.1);const timing=idealDist*.55+heightError*.18;
       let quality=timing<.82* (f.side==='player'?this.stats.perfectWindow:1)?'PERFECT':timing<1.75?'GOOD':timing<2.25?'LATE':'RUSHED';
       if(charge<.12)quality='EARLY';
@@ -260,7 +279,7 @@ namespace MPM {
     }
     private updateAI(dt:number,stats:BuildStats):void {
       const s=this.state;const r=s.rival;const b=s.ball;if(s.phase==='serve'||s.phase==='pointPause')return;
-      const rivalSideBall=b.y<12.7;
+      const rivalSideBall=b.lastHitter==='player'&&b.y<12.7;
       if(rivalSideBall){
         this.rivalReaction=Math.max(0,this.rivalReaction-dt);
         const predictT=clamp((1.2-b.z)/Math.max(5,Math.abs(b.vz)+5),.08,.35);const tx=clamp(b.x+b.vx*predictT,-4,4);const ty=clamp(b.y+b.vy*predictT,1.2,10.9);
@@ -270,7 +289,7 @@ namespace MPM {
         if(d<riderReach(r)&&rivalSideBall&&rivalReachHeight(b.z)&&rivalReachHeight(b.z)&&this.rivalReaction<=0){
           const chance=style.accuracy+(s.matchType==='boss'?.08:0);if(this.rng.next()<chance||d<.75){
             const targetX=clamp(s.player.x+(this.rng.next()-.5)*5,-3.7,3.7);const targetY=17+this.rng.next()*4;const flight=style.type==='MOONBALLER'?1.35:.95;
-            b.vx=(targetX-b.x)/flight;b.vy=(targetY-b.y)/flight;b.vz=9.81*flight*.5+(style.type==='MOONBALLER'?2:0);b.spin=this.rng.next()-.5;b.lastHitter='rival';b.bounces=0;b.lastBounceSide=null;r.swing=.28;r.returns++;this.rivalReaction=style.reaction+.36;s.rallyHits++;s.message='RIVAL RETURNS';s.messageTimer=.28;this.sfx('rival');
+            b.vx=(targetX-b.x)/flight;b.vy=(targetY-b.y)/flight;b.vz=9.81*flight*.5+(style.type==='MOONBALLER'?2:0);b.spin=this.rng.next()-.5;b.lastHitter='rival';b.bounces=0;b.lastBounceSide=null;r.motion=style.type==='MOONBALLER'?'lob':'drive';r.motionAt=r.animTime;r.swing=.28;r.returns++;this.rivalReaction=style.reaction+.36;s.rallyHits++;s.message='RIVAL RETURNS';s.messageTimer=.28;this.sfx('rival');
           }else{this.rivalReaction=.28;}
         }
       }else{
@@ -381,7 +400,7 @@ namespace MPM {
       f.abilityCooldown=7.0;
     }
     useHype(f:Fighter=this.state.player):void {
-      if(f.hype<100)return;const s=this.state;f.hype=0;const id=f.side==='player'?s.playerCharacter.id:s.rivalCharacter.id;const b=s.ball;
+      if(f.hype<100)return;const s=this.state;f.motion='ultimate';f.motionAt=f.animTime;f.hype=0;const id=f.side==='player'?s.playerCharacter.id:s.rivalCharacter.id;const b=s.ball;
       if(f.side==='player'){
         const targetX=clamp(b.x+(this.currentAim.x||0)*3,-3.7,3.7),targetY=5.0;const flight=.65;
         b.x=clamp(f.x,-3.8,3.8);b.y=f.y;b.z=1.1;b.vx=(targetX-b.x)/flight;b.vy=(targetY-b.y)/flight;b.vz=8.4;b.spin=id==='mimi'?2.8:0;b.lastHitter='player';b.bounces=0;b.fire=id==='titan'||s.run.items.some(i=>i.effect==='fire');s.phase='rally';s.message=s.playerCharacter.hypeName+'!!';s.messageTimer=1.6;s.flash=.34;s.screenShake=8;this.perfectBurst(b.x,b.y,0);this.sfx('special');

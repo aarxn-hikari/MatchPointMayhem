@@ -10,7 +10,7 @@ A controller-first arcade tennis roguelite. This is a clean rebuild from the upl
 - **PixiJS 8.23.0 renderer** — GPU-backed scene graph, custom perspective court renderer, crisp pixel-art textures and hit effects.
 - **Vite 8.4.4** — browser dev server and production build.
 - **Electron 45.8.2** — Windows/Linux desktop shell using the same web project.
-- **Offline single-file build** — generated from the same TypeScript gameplay core, with a Canvas2D renderer and embedded sprite crops. It runs without CDN access or a local server.
+- **Offline single-file build** — generated from the same TypeScript gameplay core, with a Canvas2D renderer and embedded animation atlases. It runs without CDN access or a local server.
 
 The PixiJS version uses the official v8 asynchronous `Application.init()` flow and WebGL renderer preference. WebGL is selected for production stability; WebGPU is not required. See the PixiJS 8 docs: https://pixijs.com/8.x/guides/components/application and https://pixijs.com/8.x/guides/components/renderers.
 
@@ -34,7 +34,7 @@ npm run build
 Outputs:
 
 - `dist/index.html` — modular PixiJS browser build (with its hashed JS/CSS and asset files).
-- `dist/match-point-mayhem-offline.html` — single-file offline build with embedded sprites and the shared TypeScript simulation.
+- `dist/match-point-mayhem-offline.html` — single-file offline build with embedded atlases and the shared TypeScript simulation.
 
 The offline HTML can be copied to another computer and opened directly in a modern browser. It uses Canvas2D for its standalone renderer so there is no dependency download, server or internet connection required.
 
@@ -115,8 +115,12 @@ Local 1v1 uses a second gamepad (gamepad index 1). For keyboard + gamepad, Playe
 
 This delivery is a **first playable vertical slice**, not the finished commercial game. Included: one-player rallies against a baseline AI, three shot types, independent aim, timing grades, stamina/dash, Hype, special and character abilities, short-set tour scoring, tiebreaks, per-game modifiers/objects, win/loss flow, item draft and local 1v1 input wiring.
 
-The following systems are still incomplete or placeholder-level and should not be treated as production-ready: complete player-vs-player balancing, all six fully animated character sheets, the full 70-item content pool and event-hook matrix, advanced adaptive opponent strategy, multi-phase bosses, court hazards for every modifier, complete branching map/shop/training node content, meta unlock challenge persistence, full manual serving faults/let rules, doubles (out of scope), audio soundtrack, accessibility menu, save migration, daily seeds and Steam Deck device certification.
+The following systems are still incomplete or placeholder-level and should not be treated as production-ready: complete player-vs-player balancing, unlock challenge progression, the full 70-item content pool and event-hook matrix, advanced adaptive opponent strategy, multi-phase bosses, court hazards for every modifier, complete branching map/shop/training node content, meta unlock challenge persistence, full manual serving faults/let rules, doubles (out of scope), audio soundtrack, accessibility menu, save migration, daily seeds and Steam Deck device certification.
 
-## Asset notes
+## Animation room
 
-The original uploaded images are preserved in `assets/references/`. Cropped playable sprites are in `assets/characters/` and mirrored into `public/assets/characters/`. The game uses those character sprites as provided; some imported reference sheets are visual guides rather than finished production atlases.
+Open [assets/animations/preview.html](assets/animations/preview.html) in a local checkout. Choose a clip, pause, advance a frame or mirror both views. All six characters are available for visual QA here. The playable roster still starts with Rex, Coco and Titan.
+
+The PixiJS and standalone apps sample the same [animation assets](assets/animations/) using [Motion.ts](src/render/Motion.ts). The core emits a per-fighter action and timestamp at legal contact. Sprite timing cannot award a hit. Original uploads remain in assets/references. Run npm run test:smoke after changing the atlas layout or the animation cues. The core build regenerates public/core.js before dev or production use.
+
+Read [AGENTS.md](AGENTS.md) before the four specialist profiles in .github/agents/.

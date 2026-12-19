@@ -1,3 +1,4 @@
+import { art } from './render/art';
 /// <reference path="./core/Engine.ts" />
 import { InputManager } from './input/InputManager';
 import { PixiRenderer } from './render/PixiRenderer';
@@ -24,7 +25,7 @@ function saveMeta():void{try{localStorage.setItem('mpm-meta',JSON.stringify({unl
 function buildCharacterCards():void{
   const root=$('character-grid');root.innerHTML='';
   for(const c of MPM.CHARACTERS){const locked=!savedUnlocked.includes(c.id);const card=document.createElement('button');card.className='character-card'+(locked?' locked':'')+(c.id===selectedCharacter?' selected':'');card.disabled=locked;
-    card.innerHTML=`<div class="character-art"><img src="./assets/characters/${c.sprite==='rex'?'rex_0':c.sprite==='professor'?'titan':c.sprite==='lucky'?'mimi':c.sprite}.png" alt="${c.name}"></div><div class="character-copy"><strong>${c.name}</strong><small>${c.title}</small><p>${locked?c.unlock:c.description}</p><span>SPD ${Math.round(c.speed*100)} · PWR ${Math.round(c.power*100)} · REACH ${Math.round(c.reach*100)}</span></div>`;
+    card.innerHTML=`<div class="character-art">${Motion.portrait(art(c.id))}</div><div class="character-copy"><strong>${c.name}</strong><small>${c.title}</small><p>${locked?c.unlock:c.description}</p><span>SPD ${Math.round(c.speed*100)} · PWR ${Math.round(c.power*100)} · REACH ${Math.round(c.reach*100)}</span></div>`;
     card.addEventListener('click',()=>{selectedCharacter=c.id;buildCharacterCards();});root.appendChild(card);
   }
   $('selected-character-name').textContent=MPM.CHARACTERS.find(c=>c.id===selectedCharacter)?.name||'REX';
@@ -36,7 +37,7 @@ function show(next:typeof screen):void{
   $(ids[next]).classList.remove('hidden');if(next==='select')buildCharacterCards();
 }
 function startGame(mode:MPM.RunMode):void{
-  selectedMode=mode;engine=new MPM.GameEngine(Date.now(),mode,selectedCharacter);engine.stateView.run.unlocked=[...savedUnlocked];
+  selectedMode=mode;engine=new MPM.GameEngine(Date.now(),mode,selectedCharacter);engine.restoreRoster(savedUnlocked);
   show('game');updateHUD();
 }
 function showDraft():void{
@@ -47,7 +48,7 @@ function showDraft():void{
 function showLoss():void{if(!engine)return;const s=engine.stateView;$('loss-message').textContent=`${s.rivalName} took the match. ${s.run.lives} lives remain. A rematch keeps the first lost life; losing again costs one more.`;show('lost');}
 function showRunOver(champion=false):void{if(!engine)return;const s=engine.stateView;const heading=document.querySelector('#screen-over .logo');if(heading)heading.textContent=champion?'TOUR CHAMPION!':'RUN OVER';$('run-summary').textContent=`${s.run.wins} matches won · ${s.run.coins} coins · ${champion?'All three circuits conquered.':`Circuit ${Math.min(3,s.run.circuit+1)} reached.`}`;show('over');}
 function showExhibitionEnd():void{if(!engine)return;$('exhibition-title').textContent=engine.stateView.matchResult==='player'?'VICTORY!':'MATCH OVER';$('exhibition-copy').textContent=engine.stateView.matchResult==='player'?'You took the court. Run it back?':'The rival takes this one. Run it back?';show('exhibitionEnd');}
-function itemIcon(n:string):string{const m:Record<string,string>={racket:'🎾',power:'⚡',electric:'⚡',shoe:'👟',rocket:'🔥',headband:'✦',hype:'♫',cap:'★',coin:'🪙',fans:'♥',ball:'🟢',fire:'🔥',ice:'❄',magnet:'🌀',gold:'◎',gel:'⚡',soda:'◉',wave:'✺',curse:'☠'};return m[n]||'✦';}
+function itemIcon(n:string):string{return Motion.item(art('items'),n);}
 function updateHUD():void{
   if(!engine)return;const s=engine.stateView,sc=s.score,p=s.player;
   $('hud-player').textContent=s.playerCharacter.name;$('hud-rival').textContent=s.rivalName;
@@ -83,7 +84,7 @@ function frame(t:number):void{
     else if(screen==='game'&&phase==='matchWon'&&selectedMode!=='tour')showExhibitionEnd();
     updateHUD();
   }
-  renderer.render(engine?.stateView ?? menuPreview.stateView);
+  renderer.render(engine?.stateView ?? menuPreview.stateView,screen==='pause');
   requestAnimationFrame(frame);
 }
 

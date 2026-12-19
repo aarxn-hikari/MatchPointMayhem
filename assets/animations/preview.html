@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Match Point Mayhem • Animation room</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;max-width:1350px;background:#101027;color:#f5f3ff;font:16px system-ui;padding:26px}
+h1{font:italic 900 clamp(24px,4vw,46px) Arial;margin:0 0 20px}b{color:#ff4997}
+nav,section{display:flex;flex-wrap:wrap;gap:12px}button,select{cursor:pointer;background:#312957;border:2px solid #7b68bd;border-radius:6px;color:white;font:bold 16px system-ui;padding:9px 16px}
+button:hover,button:focus,select:focus{border-color:#ffcf50}section{margin:24px 0}
+figure{margin:0;flex:1 1 29%;min-width:240px;background:#23214a;border-radius:10px;overflow:hidden}
+canvas{display:block;width:100%;image-rendering:pixelated}figcaption{font-weight:bold;padding:10px 16px;color:#7df2ff}
+#env figure{min-width:180px;flex-basis:20%}h2{font-size:16px;letter-spacing:.15em;color:#ffce4c}
+</style>
+<h1>MATCH POINT <b>MAYHEM</b> / Animation room</h1>
+<nav><select aria-label="Clip" id="clip"></select><button id="pause">Pause</button><button id="step">Next frame</button><button id="flip">Mirror</button></nav>
+<section id="players"></section><h2>STADIUM</h2><section id="env"></section>
+<script>
+const $=id=>document.getElementById(id),names=['rex','coco','titan','mimi','professor','lucky'],powers=['Cannonball','Blur Strike','Earthquake Smash','Vortex Curve','Brick Wall','Jackpot'];
+const clips=['Idle','Walk','Run','Serve','Drive','Slice','Lob','Ultimate'];
+clips.forEach(t=>$('clip').add(new Option(t)));$('clip').selectedIndex=7;
+let time=0,last=0,paused=false,mirror=false;
+function stop(value){paused=value;$('pause').textContent=paused?'Play':'Pause'}
+$('pause').onclick=()=>stop(!paused);$('step').onclick=()=>{stop(true);time=Math.floor(time)+1};
+$('flip').onclick=()=>mirror=!mirror;$('clip').onchange=()=>time=0;
+const paint=[];
+function panel(id,i){
+ const env=id==='stands',im=new Image(),fig=document.createElement('figure'),cv=document.createElement('canvas'),caption=document.createElement('figcaption');
+ im.src=id+'.webp';cv.width=env?96:192;cv.height=96;fig.append(cv,caption);$(env?'env':'players').append(fig);
+ const g=cv.getContext('2d');
+ paint.push(()=>{
+   const k=$('clip').selectedIndex,frame=Math.floor(time)%4;
+   caption.textContent=env?['Fans','Flags','Ball crew','Camera flash'][i]:(id==='professor'?'PROFESSOR NET':id.toUpperCase())+' • '+(k===7?powers[i]:clips[k]);
+   if(!im.naturalWidth)return;g.clearRect(0,0,cv.width,96);
+   for(let side=0;side<(env?1:2);side++){
+     g.save();g.translate(side*96+(mirror?96:0),0);if(mirror)g.scale(-1,1);
+     g.drawImage(im,96*(frame+(env?0:k%2*4)),96*(env?i:Math.floor(k/2)+side*4),96,96,0,0,96,96);g.restore()
+   }
+ })
+}
+names.forEach(panel);for(let i=0;i<4;i++)panel('stands',i);
+function loop(now){if(!paused)time+=(now-last)*.007;last=now;paint.forEach(draw=>draw());requestAnimationFrame(loop)}requestAnimationFrame(loop)
+</script></html>
