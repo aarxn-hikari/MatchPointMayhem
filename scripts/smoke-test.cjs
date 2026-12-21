@@ -108,7 +108,7 @@ const bootElements = new Map([...availableIds].map(id => [id, { id, classList:{a
 const screenElements = [...availableIds].filter(id => id.startsWith('screen-')).map(id => bootElements.get(id));
 const bootDocument = {
   getElementById(id){return bootElements.get(id) || null;},
-  querySelectorAll(){return screenElements;},
+  querySelectorAll(selector){return selector==='.screen'?screenElements:[];},
   createElement(){return {classList:{add(){},remove(){},toggle(){}},style:{},appendChild(){},addEventListener(){}};},
   querySelector(){return {textContent:''};}
 };

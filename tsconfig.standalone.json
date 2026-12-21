@@ -4,5 +4,5 @@
     "strict": true, "skipLibCheck": true, "outFile": "build/standalone-runtime.js",
     "removeComments": true, "noEmitOnError": true
   },
-  "files": ["src/core/Engine.ts", "src/render/Motion.ts", "src/standalone/StandaloneApp.ts"]
+  "files": ["src/core/Engine.ts", "src/core/Tour.ts", "src/render/Motion.ts", "src/input/InputManager.ts", "src/input/TourUI.ts", "src/input/Session.ts", "src/standalone/StandaloneApp.ts"]
 }

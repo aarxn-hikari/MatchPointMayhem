@@ -1,69 +1,151 @@
 /// <reference path="../core/Engine.ts" />
+namespace ArcadeUI {
+  export const actions=['up','down','left','right','aimUp','aimDown','aimLeft','aimRight','drive','slice','lob','dash','ability','special'] as const;
+  export type Action=typeof actions[number];
+  export type Bindings=Record<Action,string>;
+  export type MenuAction='up'|'down'|'left'|'right'|'accept'|'back'|'start';
+  const defaultKeys=():Bindings[]=>[
+    {up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',aimUp:'KeyT',aimDown:'KeyG',aimLeft:'KeyF',aimRight:'KeyH',
+      drive:'KeyJ',slice:'KeyK',lob:'KeyL',dash:'ShiftLeft',special:'Space',ability:'KeyE'},
+    {up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',aimUp:'Numpad8',aimDown:'Numpad5',aimLeft:'Numpad4',aimRight:'Numpad6',
+      drive:'Numpad1',slice:'Numpad2',lob:'Numpad3',dash:'Numpad0',special:'Numpad9',ability:'Numpad7'}
+  ];
+  const shotKeys=['drive','slice','lob'] as const;
+  const padButton={drive:0,slice:1,lob:2,dash:4,ability:3,special:5};
+  const axis=(v:number)=>Math.abs(v)<.18?0:v;
+  const bounded=(v:number)=>Math.max(-1,Math.min(1,v));
+  const samplePads=():Gamepad[]=>{
+    try{return Array.from(navigator.getGamepads?.()??[]).filter((p):p is Gamepad=>!!p&&p.connected!==false).slice(0,2)}
+    catch{return []}
+  };
 
-export class InputManager {
-  private keys = new Set<string>();
-  private previousKeys = new Set<string>();
-  private previousPadButtons: boolean[][] = [];
-  private lastShot: MPM.ShotType = 'drive';
-  private lastShot2: MPM.ShotType = 'drive';
-  private attached = false;
+  export class InputManager {
+    bindings=defaultKeys();
+    toggleCharge=false;
+    disconnected=false;
+    padCount=0;
+    capture?: (code:string)=>void;
+    onBlur?:()=>void;
+    private attached=false;
+    private keys=new Set<string>();
+    private pressed=new Set<string>();
+    private previous=new Set<string>();
+    private shots:MPM.ShotType[]=['drive','drive'];
+    private charging=[false,false];
+    private padIds:string[]=[];
+    private menuPrevious=new Set<MenuAction>();
+    private padBlocked=false;
 
-  attach(): void {
-    if (this.attached) return;
-    this.attached = true;
-    window.addEventListener('keydown', e => {
-      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
-      this.keys.add(e.code);
-    }, { passive: false });
-    window.addEventListener('keyup', e => this.keys.delete(e.code));
-    window.addEventListener('blur', () => this.keys.clear());
-  }
-
-  read(local = false): MPM.InputFrame {
-    const pads = navigator.getGamepads ? Array.from(navigator.getGamepads()) : [];
-    const p0 = this.readPlayer(0, pads[0] || null, {
-      up:'KeyW',down:'KeyS',left:'KeyA',right:'KeyD',aimUp:'KeyT',aimDown:'KeyG',aimLeft:'KeyF',aimRight:'KeyH',
-      drive:'KeyJ',slice:'KeyK',lob:'KeyL',dash:'ShiftLeft',special:'Space',ability:'KeyE',pause:'Escape'
-    }, this.previousPadButtons[0] || []);
-    const p1 = local ? this.readPlayer(1, pads[1] || null, {
-      up:'ArrowUp',down:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',aimUp:'Numpad8',aimDown:'Numpad5',aimLeft:'Numpad4',aimRight:'Numpad6',
-      drive:'Numpad1',slice:'Numpad2',lob:'Numpad3',dash:'Numpad0',special:'Numpad9',ability:'Numpad7',pause:''
-    }, this.previousPadButtons[1] || []) : undefined;
-    this.previousKeys = new Set(this.keys);
-    return { ...p0, second: p1 };
-  }
-
-  private readPlayer(index:number, pad:Gamepad|null, map:Record<string,string>, previous:boolean[]): MPM.InputFrame {
-    const key=(code:string)=>!!code&&this.keys.has(code);
-    const keyPressed=(code:string)=>key(code)&&!this.previousKeys.has(code);
-    const axis=(i:number)=>pad?.axes[i] ?? 0;
-    const button=(i:number)=>!!pad?.buttons[i]?.pressed;
-    const padConnected=!!pad;
-    const moveX=dead(axis(0)) + (key(map.right)?1:0) - (key(map.left)?1:0);
-    const moveY=dead(axis(1)) + (key(map.down)?1:0) - (key(map.up)?1:0);
-    const aimX=dead(axis(2)) + (key(map.aimRight)?1:0) - (key(map.aimLeft)?1:0);
-    const aimY=dead(axis(3)) + (key(map.aimDown)?1:0) - (key(map.aimUp)?1:0);
-    const drive=key(map.drive)||button(0), slice=key(map.slice)||button(1), lob=key(map.lob)||button(2);
-    const active:MPM.ShotType|undefined=drive?'drive':slice?'slice':lob?'lob':undefined;
-    const pDrive=keyPressed(map.drive)||(button(0)&&!previous[0]);
-    const pSlice=keyPressed(map.slice)||(button(1)&&!previous[1]);
-    const pLob=keyPressed(map.lob)||(button(2)&&!previous[2]);
-    let last = index===0?this.lastShot:this.lastShot2;
-    if(pDrive)last='drive';else if(pSlice)last='slice';else if(pLob)last='lob';
-    const wasHeld=previous[0]||previous[1]||previous[2]||this.previousKeys.has(map.drive)||this.previousKeys.has(map.slice)||this.previousKeys.has(map.lob);
-    const shotPressed=!!(pDrive||pSlice||pLob);
-    const shotHeld=drive||slice||lob;
-    const shotReleased=wasHeld&&!shotHeld;
-    if(index===0)this.lastShot=last;else this.lastShot2=last;
-    const buttons=pad?[...pad.buttons].map(b=>b.pressed):[];this.previousPadButtons[index]=buttons;
-    return {
-      moveX:clampAxis(moveX),moveY:clampAxis(moveY),aimX:clampAxis(aimX),aimY:clampAxis(aimY),
-      shot:last,shotPressed,shotHeld,shotReleased,
-      dash:padConnected?button(4):key(map.dash),dashPressed:(keyPressed(map.dash)||(button(4)&&!previous[4])),
-      specialPressed:keyPressed(map.special)||(button(5)&&!previous[5]),abilityPressed:keyPressed(map.ability)||(button(3)&&!previous[3]),
-      pausePressed:keyPressed(map.pause)||(button(9)&&!previous[9])
+    remap(player:0|1,action:Action,code:string):boolean{
+      if(!actions.includes(action)||!/^(Key[A-Z]|Digit\d|Numpad\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Comma|Period|Slash|Semicolon|Quote|Minus|Equal|Bracket(Left|Right))$/.test(code))return false;
+      const old=this.bindings[player][action];
+      for(const map of this.bindings)for(const k of actions)if(map[k]===code)map[k]=old;
+      this.bindings[player][action]=code;
+      return true;
+    }
+    resetBindings():void{this.bindings=defaultKeys()}
+    private keyDown=(e:KeyboardEvent)=>{
+      if(e.altKey||e.metaKey||e.ctrlKey)return;
+      if(this.capture){
+        e.preventDefault();if(!e.repeat)this.capture(e.code);return;
+      }
+      if(['Escape','Space','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+      if(!e.repeat&&!this.keys.has(e.code)){this.keys.add(e.code);this.pressed.add(e.code)}
     };
+    private keyUp=(e:KeyboardEvent)=>{this.keys.delete(e.code)};
+    private blur=()=>{this.transition();this.onBlur?.()};
+    attach():void{
+      if(this.attached)return;
+      this.attached=true;
+      window.addEventListener('keydown',this.keyDown);
+      window.addEventListener('keyup',this.keyUp);
+      window.addEventListener('blur',this.blur);
+    }
+    detach():void{
+      if(!this.attached)return;
+      this.attached=false;
+      window.removeEventListener('keydown',this.keyDown);
+      window.removeEventListener('keyup',this.keyUp);
+      window.removeEventListener('blur',this.blur);
+      this.transition();
+    }
+    transition():void{
+      // Never let the button that entered a screen select a reward or serve.
+      this.keys.clear();this.pressed.clear();this.previous.clear();
+      this.charging=[false,false];this.capture=undefined;
+      this.padBlocked=samplePads().some(p=>p.buttons.some(b=>b?.pressed));
+      this.menuPrevious.clear();
+    }
+    private pads():Gamepad[]{
+      const pads=samplePads();
+      const ids=pads.map((p,i)=>(p.index??i)+'/'+p.id);
+      this.disconnected=this.padIds.some(id=>!ids.includes(id));
+      this.padIds=ids;this.padCount=ids.length;
+      if(this.padBlocked&&!pads.some(p=>p.buttons.some(b=>b?.pressed)))this.padBlocked=false;
+      return pads;
+    }
+    menu():MenuAction|undefined{
+      const next=new Set<MenuAction>(),pads=this.pads();
+      if(!this.padBlocked)for(const p of pads){
+        const down=(i:number)=>p.buttons[i]?.pressed;
+        if(down(1))next.add('back');
+        if(down(9))next.add('start');
+        if(down(0))next.add('accept');
+        if(down(12)||p.axes[1]<-.55)next.add('up');
+        if(down(13)||p.axes[1]>.55)next.add('down');
+        if(down(14)||p.axes[0]<-.55)next.add('left');
+        if(down(15)||p.axes[0]>.55)next.add('right');
+      }
+      let action:MenuAction|undefined;
+      for(const value of next)if(!this.menuPrevious.has(value)){action=value;break}
+      this.menuPrevious=next;
+      const keys:Record<string,MenuAction>={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Escape:'back',Enter:'accept',Space:'accept'};
+      for(const code of this.pressed)if(keys[code])action=keys[code];
+      this.pressed.clear();
+      return action;
+    }
+    read(local=false):MPM.InputFrame{
+      const oldCount=this.padCount,pads=this.pads();
+      // Losing a pad or changing local slots mid-point must not create a release.
+      if(this.disconnected||local&&oldCount===1&&pads.length===2){
+        this.transition();
+        return {moveX:0,moveY:0,aimX:0,aimY:0,pausePressed:true,shotReleased:false};
+      }
+      const next=new Set<string>();
+      const player=(i:number,pad?:Gamepad):MPM.InputFrame=>{
+        const map=this.bindings[i],key=(k:Action)=>Number(this.keys.has(map[k]));
+        const stick=(n:number)=>axis(pad?.axes[n]??0);
+        const button=(n:number)=>!this.padBlocked&&!!pad?.buttons[n]?.pressed;
+        const edge=(a:keyof typeof padButton)=>{
+          const tag=i+a,down=key(a)||button(padButton[a]);
+          if(down)next.add(tag);
+          return !this.previous.has(tag)&&(!!down||this.pressed.has(map[a]));
+        };
+        const start=button(9);
+        if(start)next.add(i+'pause');
+        let held=false,trigger:MPM.ShotType|undefined;
+        for(const shot of shotKeys){
+          if(edge(shot))trigger=shot;
+          if(key(shot)||button(padButton[shot]))held=true;
+        }
+        const was=this.charging[i];
+        const pressed=!was&&!!trigger;
+        if(pressed&&trigger)this.shots[i]=trigger;
+        if(this.toggleCharge)held=trigger?!was:was;
+        this.charging[i]=held;
+        return {
+          moveX:bounded(stick(0)+key('right')-key('left')),moveY:bounded(stick(1)+key('down')-key('up')),
+          aimX:bounded(stick(2)+key('aimRight')-key('aimLeft')),aimY:bounded(stick(3)+key('aimDown')-key('aimUp')),
+          shot:this.shots[i],shotPressed:pressed,shotHeld:held,shotReleased:(was||pressed)&&!held,
+          dash:!!key('dash')||button(4),dashPressed:edge('dash'),abilityPressed:edge('ability'),specialPressed:edge('special'),
+          pausePressed:this.pressed.has('Escape')||start&&!this.previous.has(i+'pause')
+        };
+      };
+      const mixed=local&&pads.length===1;
+      const first=player(0,mixed?undefined:pads[0]);
+      const second=local?player(1,pads[mixed?0:1]):undefined;
+      this.previous=next;this.pressed.clear();
+      return {...first,pausePressed:!!(first.pausePressed||second?.pausePressed),second};
+    }
   }
 }
-function dead(v:number):number{return Math.abs(v)<.18?0:v;}
-function clampAxis(v:number):number{return Math.max(-1,Math.min(1,v));}
