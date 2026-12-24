@@ -1,7 +1,7 @@
 /// <reference path="../core/Engine.ts" />
 // Shared presentation math. Both renderers supply time, neither changes match state.
 namespace Motion {
-  export const cell = 96;
+  export const cell = 160;
   export const clips = {
     idle: 0, walk: 4, run: 8, serve: 12, drive: 16, slice: 20, lob: 24, ultimate: 28
   } as const;
@@ -60,13 +60,17 @@ namespace Motion {
       lift=step===1?2:0;
     }
     const p=project(f.x,f.y);
-    const sign=Math.abs(f.vx)>.15?Math.sign(f.vx):Math.abs(f.x)>.25?(f.x>0?-1:1):f.facing;
+    // Do not flip the shoulder mid-stroke when crossing the centre line.
+    const moving=clip==='walk'||clip==='run';
+    const retreat=moving&&(far?f.vy<-.35:f.vy>.35)&&Math.abs(f.vy)>Math.abs(f.vx);
+    if(retreat)faceCamera=!far;
+    const sign=moving||clip==='idle'?f.facing:(f.strokeSide??f.facing);
     if(reduced)lift=0;
     const size=Math.round(p.scale*(c.id==='titan'?202:186));
     const dash=!reduced&&(f.dashUntil??0)>f.animTime&&speed>.15;
     const dx=dash?19*f.vx/speed:0,dy=dash?10*f.vy/speed:0;
     // The atlas includes transparent padding below the soles.
-    const footInset=clip==='run'?4:6;
+    const footInset=clip==='run'?7:10;
     return {clip,dash,dx,dy,step,index:(faceCamera?0:32)+clips[clip]+step,flip:faceCamera?sign>0:sign<0,
       x:Math.round(p.x),y:Math.round(p.y+size*footInset/cell-lift*p.scale),ground:p.y,size};
   }
@@ -90,14 +94,17 @@ namespace Motion {
     if(reduced){time=0;cheer=false}
     const a:Extra[]=[];
     function emit(x:number,y:number,size:number,index:number,flip=false){a.push({x,y,size,index,flip})}
-    for(let i=0;i<12;i++){
+    for(let i=0;i<4;i++){
       const phase=Math.floor(time*(cheer?9:3)+i*.7);
-      const x=i<6?45+i*66:1235-(i-6)*66;
-      emit(x,Math.round(180-Math.min(i%6,4)*13),70,cheer?phase%4:[0,0,2,0,0,3][phase%6]);
+      const x=[373,430,850,907][i];
+      // Rest the front row just above the stone balcony rail.
+      emit(x,175,68,cheer?phase%4:[0,0,0,2,0,0,0,0][phase%8],i>1);
     }
     for(const side of [0,1]){
-      emit(side?1024:256,178,84,4+Math.floor(time*8+side)%4,!!side);
-      emit(side?1138:226,321,70,8+(cheer?Math.floor(time*6)%4:Math.floor(time*.55+side)%2),!!side);
+      emit(side?1104:176,163,82,4+Math.floor(time*5+side)%4,!!side);
+      // Line officials stay planted, stand to call the point, then crouch.
+      const call=cheer?[1,2,2,1][Math.floor(time*3)%4]:side?3:0;
+      emit(side?1025:255,304,86,8+call,!!side);
     }
     const beat=Math.floor(time*10);
     for(let i=0;i<6;i++){
@@ -130,17 +137,24 @@ namespace Motion {
     const shake=Math.min(4,s.screenShake*.52);
     return {x:Math.sin(time*97)*shake,y:Math.sin(time*73)*shake*.7,zoom:1+.026*pulse+.004*shake};
   }
+  // The item sheet is six columns by four rows. Draw above the transparent net.
+  export function props(s:MPM.EngineState,time:number,reduced:boolean){
+    return s.objects.filter(o=>o.active&&o.kind!=='lava').map(o=>{
+      const p=project(o.x,o.y);
+      const index=o.kind==='bumper'?20:o.kind==='crate'?21:22;
+      const bob=reduced||index===22?0:Math.sin(time*4+o.x)*2;
+      const size=Math.round(p.scale*(index===22?106:78));
+      return {index,x:Math.round(p.x),y:Math.round(p.y+size*(index===22?.27:.1)+bob),size};
+    }).sort((a,b)=>a.y-b.y);
+  }
   export function groundFx(g:Brush,s:MPM.EngineState,time:number,reduced:boolean){
-    // The umpire is baked into the arena. Signal which side won from the chair.
+    // Small courtside signal beside the high chair. Never covers the chair or court.
     if(s.phase==='pointPause'&&s.pointWinner){
-      const frame=reduced?0:Math.sin(s.pointTimer*9)*4;
-      const y=228+(s.pointWinner==='player'?12:-12)+frame;
-      g.line(188,292,216,y,6,ink);
-      g.line(188,292,216,y,2,cream);
-      g.box(214,y-2,36,23,ink);
-      g.box(216,y,32,19,s.pointWinner==='player'?cyan:pink);
-      g.line(224,y+9,231,y+14,3,ink);
-      g.line(231,y+14,241,y+4,3,ink);
+      const y=320+(reduced?0:Math.round(9*Math.max(0,1-s.pointTimer*4)));
+      const color=s.pointWinner==='player'?cyan:pink;
+      g.box(212,y,48,31,ink);g.box(215,y+3,42,25,color);
+      const dy=s.pointWinner==='player'?1:-1;
+      for(let i=0;i<4;i++)g.box(224+i*3,y+14+dy*(i*3-4),24-i*6,3,ink);
     }
     for(const o of s.objects){
       if(!o.active)continue;
@@ -149,19 +163,16 @@ namespace Motion {
       const radius=(44+46*o.y/24)*o.radius;
       g.oval(p.x,p.y,radius,radius*.35,ink,.38);
       g.oval(p.x,p.y,radius,radius*.35,color,.9,2);
-      if(o.kind==='trampoline'||o.kind==='bumper'){
-        g.oval(p.x,p.y-6-pulse*4,radius*.78,radius*.27,ink,.98);
-        g.oval(p.x,p.y-6-pulse*4,radius*.78,radius*.27,color,1,4);
-        for(let j=-1;j<=1;j++)g.box(p.x+j*8-2,p.y-9-pulse*4,4,4,cream);
-      }else if(o.kind==='crate'){
-        g.box(p.x-15,p.y-30,30,32,ink);
-        g.box(p.x-12,p.y-27,24,26,0xac6041);
-        g.line(p.x-11,p.y-26,p.x+11,p.y-2,4,gold);
-        g.line(p.x-11,p.y-2,p.x+11,p.y-26,4,gold);
-        g.box(p.x-12,p.y-27,24,4,cream,.7+.3*pulse);
-      }else{
-        g.oval(p.x,p.y,radius*.83,radius*.27,0xda302b,.85);
-        for(let j=-2;j<=2;j++)g.box(p.x+j*9,p.y-10-pulse*(4+j*2),4,6,gold);
+      g.oval(p.x,p.y,radius+3+pulse*3,radius*.35+2,color,.45,2);
+      if(o.kind==='lava'){
+        g.oval(p.x,p.y,radius*.93,radius*.31,0x4c1944);
+        g.oval(p.x,p.y,radius*.8,radius*.25,0xf54624);
+        for(let k=-2;k<=2;k++){
+          const x=p.x+k*radius*.24,y=p.y+3*(k%2);
+          const h=Math.round((k===0?31:18)+6*(reduced?0:Math.sin(time*6+k*3)));
+          g.box(x-6,y-h,12,h+3,0xff5228);g.box(x-3,y-h-6,6,7,0xff8726);
+          g.box(x-4,y-h*.62,8,h*.62+2,0xffbb32);g.box(x-2,y-h*.3,4,h*.3,0xfff6a4);
+        }
       }
     }
     if(s.phase!=='rally'&&s.phase!=='training')return;
@@ -222,14 +233,16 @@ namespace Motion {
     const serving=s.phase==='serve';
     if(serving){
       const start=project(actor.x,actor.y);
-      const sign=Math.abs(actor.x)>.25?(actor.x>0?-1:1):actor.facing;
-      p.x=start.x+sign*start.scale*43;
-      p.y=start.y-start.scale*(s.serveTossed?72+Math.max(0,b.z-.8)*38:62);
+      const sign=actor.strokeSide??actor.facing;
+      // Cross from the open palm to the racket as the toss reaches its apex.
+      const toss=s.serveTossed?Math.min(1,s.serveCharge/.52):0;
+      p.x=start.x+sign*start.scale*(-48+91*toss*toss*(3-2*toss));
+      p.y=start.y-start.scale*(s.serveTossed?96+Math.max(0,b.z-.8)*36:62);
     }else if(actor.motion==='serve'&&age<.12){
       // Ease from the tossed ball above the racket back onto its projected path.
       const mix=Math.max(0,1-age/.12)**2;
       const start=project(actor.x,actor.y);
-      const sign=Math.abs(actor.x)>.25?(actor.x>0?-1:1):actor.facing;
+      const sign=actor.strokeSide??actor.facing;
       p.x+=(start.x+sign*start.scale*43-p.x)*mix;
       p.y+=(start.y-start.scale*171-p.y)*mix;
     }

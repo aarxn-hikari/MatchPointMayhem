@@ -17,7 +17,7 @@ namespace MPM {
   export interface ItemDef { id: string; name: string; slot: ItemSlot; rarity: Rarity; tags: string[]; description: string; icon: string; effect: string; value: number; cost: number; }
   export interface BuildStats { power: number; speed: number; control: number; perfectWindow: number; staminaRegen: number; hypeGain: number; coins: number; reach: number; spin: number; }
   export interface CourtDef { id: string; name: string; surface: string; base: number; line: number; accent: number; atmosphere: number; }
-  export interface Fighter { aimX?:number;aimY?:number;contactKind?:'volley'|'smash'|'ground';abilityTime?:number;autoTime?:number;bonusShots?:number;fatigue?:number; dashUntil?:number; motion?: ShotType|'serve'|'ultimate'; motionAt?: number; side: Side; x: number; y: number; vx: number; vy: number; stamina: number; hype: number; charge: number; chargeShot: ShotType; swing: number; dashCooldown: number; abilityCooldown: number; frozen: number; recovery: number; streak: number; facing: number; animTime: number; perfects: number; returns: number; }
+  export interface Fighter { strokeSide?:number; aimX?:number;aimY?:number;contactKind?:'volley'|'smash'|'ground';abilityTime?:number;autoTime?:number;bonusShots?:number;fatigue?:number; dashUntil?:number; motion?: ShotType|'serve'|'ultimate'; motionAt?: number; side: Side; x: number; y: number; vx: number; vy: number; stamina: number; hype: number; charge: number; chargeShot: ShotType; swing: number; dashCooldown: number; abilityCooldown: number; frozen: number; recovery: number; streak: number; facing: number; animTime: number; perfects: number; returns: number; }
   export interface BallTrail { x: number; y: number; z: number; life: number; }
   export interface BallState { shot?:ShotType|'serve'|'ultimate';disguised?:boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; lastHitter: Side; bounces: number; lastBounceSide: Side | null; trail: BallTrail[]; fire: boolean; ghost: number; }
   export interface PointScore { player: number; rival: number; }
@@ -217,7 +217,7 @@ namespace MPM {
       s.message=`GAME ROLL · ${s.modifier}`;s.messageTimer=1.5;
     }
     private resetPoint():void {
-      const s=this.state;s.player.motion=s.rival.motion=undefined;s.player.dashUntil=s.rival.dashUntil=0;s.player.x=(s.score.serviceSide===0?-1.9:1.9);s.player.y=20.5;s.player.vx=s.player.vy=0;s.player.charge=0;s.player.swing=0;s.player.dashCooldown=0;s.player.recovery=0;
+      const s=this.state;s.player.strokeSide=s.rival.strokeSide=undefined;s.player.motion=s.rival.motion=undefined;s.player.dashUntil=s.rival.dashUntil=0;s.player.x=(s.score.serviceSide===0?-1.9:1.9);s.player.facing=s.player.x<0?1:-1;s.rival.facing=-s.player.facing;s.player.y=20.5;s.player.vx=s.player.vy=0;s.player.charge=0;s.player.swing=0;s.player.dashCooldown=0;s.player.recovery=0;
       s.rival.x=-s.player.x*.45;s.rival.y=3.5;s.rival.vx=s.rival.vy=0;s.rival.swing=0;s.rival.charge=0;s.rival.frozen=0;
       s.ball={x:s.score.server==='player'?s.player.x:s.rival.x,y:s.score.server==='player'?20.3:3.7,z:.65,vx:0,vy:0,vz:0,spin:0,lastHitter:s.score.server,bounces:0,lastBounceSide:null,trail:[],fire:s.run.items.some(i=>i.effect==='fire'),ghost:0};
       for(const f of [s.player,s.rival]){
@@ -283,10 +283,10 @@ namespace MPM {
       else this.updateAI(dt);
       if(s.phase==='serve')this.updateServe(dt,input,stats);
       else if(s.phase==='rally'||s.phase==='training'){
-        if(input.shotPressed&&p.charge<=0){p.chargeShot=input.shot||'drive';p.charge=0.001;}
+        if(input.shotPressed&&p.charge<=0){p.strokeSide=p.facing;p.chargeShot=input.shot||'drive';p.charge=0.001;}
         if(input.shotHeld&&p.charge>0)p.charge=clamp(p.charge+dt,0,1.05);
         if(input.shotReleased&&p.charge>0){this.attemptHit(p,p.chargeShot,p.charge,input.aimX,input.aimY);p.charge=0;}
-        if(s.mode==='local'&&input.second){const q=input.second;if(q.shotPressed&&r.charge<=0){r.chargeShot=q.shot||'drive';r.charge=.001;}if(q.shotHeld&&r.charge>0)r.charge=clamp(r.charge+dt,0,1.05);if(q.shotReleased&&r.charge>0){this.attemptHit(r,r.chargeShot,r.charge,q.aimX,q.aimY);r.charge=0;}}
+        if(s.mode==='local'&&input.second){const q=input.second;if(q.shotPressed&&r.charge<=0){r.strokeSide=r.facing;r.chargeShot=q.shot||'drive';r.charge=.001;}if(q.shotHeld&&r.charge>0)r.charge=clamp(r.charge+dt,0,1.05);if(q.shotReleased&&r.charge>0){this.attemptHit(r,r.chargeShot,r.charge,q.aimX,q.aimY);r.charge=0;}}
         this.updateBall(dt);
       }
     }
@@ -318,7 +318,7 @@ namespace MPM {
       const q=side==='player'?input:input.second??neutral;
       if(ai)this.rivalServeWait-=dt;
       if((q.shotPressed||ai)&&!s.serveTossed){
-        s.serveTossed=true;s.serveCharge=0;
+        f.strokeSide=f.facing;s.serveTossed=true;s.serveCharge=0;
         if(!ai)this.toast('TOSS! RELEASE AT THE APEX');
       }
       if(!s.serveTossed)return;
@@ -357,7 +357,7 @@ namespace MPM {
         return;
       }
       f.contactKind=smash?'smash':volley?'volley':'ground';
-      f.motion=shot;f.motionAt=f.animTime;f.swing=.28;
+      if(!f.charge)f.strokeSide=f.facing;f.motion=shot;f.motionAt=f.animTime;f.swing=.28;
       const timing=(d/stats.reach+Math.abs(b.z-(smash?3.25:1.15))*.32)/stats.control;
       const quality=f.autoTime?'PERFECT':charge<.07?'EARLY':timing<.81*stats.perfectWindow?'PERFECT':timing<1.65?'GOOD':b.bounces?'LATE':'EARLY';
       const perfect=quality==='PERFECT',powerCharge=Math.min(charge,.85,f.stamina/13);
@@ -624,7 +624,7 @@ namespace MPM {
     useHype(f:Fighter=this.state.player):void{
       const s=this.state,b=s.ball,near=f.side==='player',id=near?s.playerCharacter.id:s.rivalCharacter.id;
       if(f.hype<100||s.phase!=='rally'||f.frozen>0)return;
-      f.motion='ultimate';f.motionAt=f.animTime;f.contactKind=undefined;f.hype=0;
+      f.strokeSide=f.facing;f.motion='ultimate';f.motionAt=f.animTime;f.contactKind=undefined;f.hype=0;
       b.x=clamp(f.x,-3.8,3.8);b.y=f.y;b.z=1.7;b.shot='ultimate';b.disguised=false;
       b.lastHitter=f.side;b.fire=id==='titan'||id==='rex';
       launch(s,clamp((f.aimX??0)*3.7,-3.7,3.7),near?4:20,id==='rex'?.6:.78,id==='mimi'?17:0);

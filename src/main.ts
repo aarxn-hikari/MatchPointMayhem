@@ -8,7 +8,7 @@ async function boot(){
   const preview=new MPM.GameEngine(20261219,'training','rex');
   await renderer.init(document.getElementById('stage')!);
   document.body.classList.remove('starting');
-  ArcadeUI.start(art,(engine,page)=>renderer.render(engine?.stateView??preview.stateView,page==='pause'||page==='settings'));
+  ArcadeUI.start(art,(engine,page)=>renderer.render(engine?.stateView??preview.stateView,page==='pause'||page==='settings',!engine||page==='title'||page==='select'));
 }
 boot().catch(err=>{
   console.error(err);

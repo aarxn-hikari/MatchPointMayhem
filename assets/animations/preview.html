@@ -24,15 +24,15 @@ $('flip').onclick=()=>mirror=!mirror;$('clip').onchange=()=>time=0;
 const paint=[];
 function panel(id,i){
  const env=id==='stands',im=new Image(),fig=document.createElement('figure'),cv=document.createElement('canvas'),caption=document.createElement('figcaption');
- im.src=id+'.webp';cv.width=env?96:192;cv.height=96;fig.append(cv,caption);$(env?'env':'players').append(fig);
+ im.src=id+'.webp';const d=env?96:160;cv.width=env?d:d*2;cv.height=d;fig.append(cv,caption);$(env?'env':'players').append(fig);
  const g=cv.getContext('2d');
  paint.push(()=>{
    const k=$('clip').selectedIndex,frame=Math.floor(time)%4;
    caption.textContent=env?['Fans','Flags','Ball crew','Camera flash'][i]:(id==='professor'?'PROFESSOR NET':id.toUpperCase())+' • '+(k===7?powers[i]:clips[k]);
-   if(!im.naturalWidth)return;g.clearRect(0,0,cv.width,96);
+   if(!im.naturalWidth)return;g.clearRect(0,0,cv.width,d);
    for(let side=0;side<(env?1:2);side++){
-     g.save();g.translate(side*96+(mirror?96:0),0);if(mirror)g.scale(-1,1);
-     g.drawImage(im,96*(frame+(env?0:k%2*4)),96*(env?i:Math.floor(k/2)+side*4),96,96,0,0,96,96);g.restore()
+     g.save();g.translate(side*d+(mirror?d:0),0);if(mirror)g.scale(-1,1);
+     g.drawImage(im,d*(frame+(env?0:k%2*4)),d*(env?i:Math.floor(k/2)+side*4),d,d,0,0,d,d);g.restore()
    }
  })
 }

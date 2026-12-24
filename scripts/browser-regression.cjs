@@ -27,8 +27,8 @@ async function checkFrames(page){
         for(const canvas of document.querySelectorAll('canvas')){
           const stadium=Number(canvas.closest('section').id==='env');
           if(stadium&&i>0)continue;
-          for(let x=0;x<canvas.width;x+=96){
-            const rgba=canvas.getContext('2d').getImageData(x,0,96,96).data;
+          for(let x=0;x<canvas.width;x+=canvas.height){
+            const rgba=canvas.getContext('2d').getImageData(x,0,canvas.height,canvas.height).data;
             let mask='',count=0;
             for(let j=3;j<rgba.length;j+=4){
               if(rgba[j]>15)count++;

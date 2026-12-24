@@ -21,6 +21,7 @@ export class PixiRenderer {
   private crowdSprites:Sprite[]=[];
   private stands=new Motion.Stands();
   private trails=[new Sprite(),new Sprite(),new Sprite(),new Sprite(),new Sprite(),new Sprite()];
+  private props=new Container();
   private mesh = new Graphics();
   private time=0;
   private court = new Graphics();
@@ -44,15 +45,17 @@ export class PixiRenderer {
     });
     this.app.canvas.style.width='100%';this.app.canvas.style.height='100%';this.app.canvas.style.display='block';
     host.appendChild(this.app.canvas);
-    this.root.addChild(this.backdrop,this.extras,this.court,this.effects,...this.trails.slice(0,3),this.farPlayer,this.mesh,...this.trails.slice(3),this.nearPlayer,this.foreground);
+    this.root.addChild(this.backdrop,this.extras,this.court,this.effects,...this.trails.slice(0,3),this.farPlayer,this.mesh,this.props,...this.trails.slice(3),this.nearPlayer,this.foreground);
     this.app.stage.addChild(this.root);
-    await Promise.all(['arena','stands',...MPM.CHARACTERS.map(c=>c.id)].map(async key=>{
+    await Promise.all(['arena','stands','items',...MPM.CHARACTERS.map(c=>c.id)].map(async key=>{
       const sheet=await Assets.load<Texture>(art(key));
       sheet.source.scaleMode='nearest';
       if(key==='arena'){this.backdrop.texture=sheet;this.backdrop.width=W;this.backdrop.height=H;return}
-      const columns=key==='stands'?4:8;
-      for(let i=0;i<columns*columns;i++){
-        const frame=new Rectangle(i%columns*96,Math.floor(i/columns)*96,96,96);
+      const columns=key==='stands'?4:key==='items'?6:8;
+      const d=sheet.width/columns;
+      for(let i=0;i<columns*(key==="items"?4:columns);i++){
+        const t=key==="items"&&i===22?16:0;
+        const frame=new Rectangle(i%columns*d,Math.floor(i/columns)*d+t,d,d-t*2);
         this.textures.set(key+i,new Texture({source:sheet.source,frame}));
       }
     }));
@@ -66,14 +69,31 @@ export class PixiRenderer {
     this.root.scale.set(scale);this.root.position.set((w-W*scale)/2,(h-H*scale)/2);
   }
 
-  render(s:MPM.EngineState,paused=false):void {
+  render(s:MPM.EngineState,paused=false,menu=false):void {
     if(!this.initialized)return;
     this.reduced=document.documentElement.dataset.motion==='reduced';
     if(!paused)this.time=performance.now()/1000;
+    for(const layer of [this.court,this.effects,this.props,this.nearPlayer,this.farPlayer,this.mesh,this.foreground])layer.visible=!menu;
+    if(menu){
+      for(const ghost of this.trails)ghost.visible=false;
+      this.drawBackdrop(false);this.resize();return;
+    }
     if(this.surface!==s.court.id){
       this.court.clear();this.drawCourt(this.court,s);this.surface=s.court.id;
     }
     this.effects.clear();this.foreground.clear();
+    const list=Motion.props(s,this.time,this.reduced);
+    while(this.props.children.length<list.length){
+      const sprite=new Sprite();sprite.anchor.set(.5,1);this.props.addChild(sprite);
+    }
+    this.props.children.forEach((child,i)=>{
+      const sprite=child as Sprite,v=list[i];
+      sprite.visible=!!v;
+      if(v){
+        sprite.texture=this.textures.get('items'+v.index)!;
+        sprite.position.set(v.x,v.y);sprite.width=v.size;sprite.height=v.size*(v.index===22?.75:1);if(v.index===22)sprite.y-=v.size*.125;
+      }
+    });
     this.drawBackdrop(s.phase==='pointPause');
     Motion.groundFx(this.floorBrush,s,this.time,this.reduced);
     this.drawFighterSprite(s,this.farPlayer,s.rival,s.rivalCharacter,true);
@@ -142,7 +162,7 @@ export class PixiRenderer {
     Motion.fighterFx(this.floorBrush,s,f,c,v,this.time,this.reduced);
     sprite.texture=this.textures.get(c.id+v.index)!;
     sprite.position.set(v.x,v.y);
-    sprite.scale.set((v.flip?-1:1)*v.size/96,v.size/96);
+    sprite.scale.set((v.flip?-1:1)*v.size/Motion.cell,v.size/Motion.cell);
     for(let i=0;i<3;i++){
       const ghost=this.trails[(far?0:3)+i];
       ghost.visible=!!v.dash;

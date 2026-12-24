@@ -7,7 +7,8 @@ namespace MPMStandalone {
   let engine:MPM.GameEngine|null=null,screen="title";
   const clamp=(n:number,a:number,b:number)=>Math.max(a,Math.min(b,n));
   const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
-  function boot(){canvas.width=W;canvas.height=H;ctx.imageSmoothingEnabled=false;
+  const resolution=1.5;
+  function boot(){canvas.width=W*resolution;canvas.height=H*resolution;ctx.imageSmoothingEnabled=false;
     for(const [k,url] of Object.entries(MPM_SPRITES)){const im=new Image();im.src=url;images[k]=im;}
     ArcadeUI.start(key=>MPM_SPRITES[key],(game,page)=>{engine=game;screen=page;render()});
   }
@@ -26,7 +27,7 @@ namespace MPMStandalone {
     }
   };
   function render(){
-    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,W,H);ctx.globalAlpha=1;
+    ctx.setTransform(resolution,0,0,resolution,0,0);ctx.clearRect(0,0,W,H);ctx.globalAlpha=1;
     reduced=document.documentElement.dataset.motion==='reduced';
     if(screen!=='pause')visualTime=performance.now()/1000;
     if(engine&&screen!=='title'&&screen!=='select'){
@@ -42,10 +43,12 @@ namespace MPMStandalone {
   let visualTime=0;
   const stands=new Motion.Stands();
   function tile(key:string,index:number,x:number,y:number,size:number,flip=false){
-    const im=images[key],n=key==='stands'?4:8;
+    const im=images[key],n=key==='stands'?4:key==='items'?6:8;
     if(!im?.naturalWidth)return;
     ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);
-    ctx.drawImage(im,index%n*96,Math.floor(index/n)*96,96,96,-size/2,-size,size,size);
+    const d=im.naturalWidth/n;
+    const t=key==='items'&&index===22?.125:0;
+    ctx.drawImage(im,index%n*d,(Math.floor(index/n)+t)*d,d,d*(1-2*t),-size/2,-size*(1-t),size,size*(1-2*t));
     ctx.restore();
   }
   function drawStadium(){
@@ -60,7 +63,9 @@ namespace MPMStandalone {
     }
     const L=hex(c.line),cl=(x:number,y:number,X:number,Y:number,w=3)=>ln(project(x,y),project(X,Y),L,w);cl(-4,1,4,1);cl(-4,23,4,23,4);cl(-4,1,-4,23);cl(4,1,4,23);cl(-4,6,4,6,2);cl(-4,18,4,18,2);cl(0,6,0,18,2);cl(-4,12,4,12,3);for(let i=0;i<20;i++){const p=project(-4.9+i*.515,24);ctx.fillStyle=hex(c.accent);ctx.fillRect(p.x-3,p.y+10,6,4);}
     Motion.groundFx(brush,s,visualTime,reduced);ctx.globalAlpha=1;
-    drawFighter(s.rival,s.rivalCharacter);drawNet();drawFighter(s.player,s.playerCharacter);
+    drawFighter(s.rival,s.rivalCharacter);drawNet();
+    for(const v of Motion.props(s,visualTime,reduced))tile('items',v.index,v.x,v.y,v.size);
+    drawFighter(s.player,s.playerCharacter);
     if(!reduced)drawParticles(s.particles);
     if(s.modifier==='NIGHT MATCH'){
       ctx.fillStyle='rgba(8,12,40,.18)';ctx.fillRect(0,0,W,H);

@@ -255,15 +255,15 @@ function inputFixture(...pads){
   manager.transition();
   return {manager,pads,handlers,send};
 }
-test('controller edges, dual sticks, two pads, hot unplug and held-menu suppression',()=>{
+test('controller edges, single-stick aim, two pads, hot unplug and held-menu suppression',()=>{
   const a=controller(0),b=controller(2),{manager,pads,handlers}=inputFixture(a,null,b);
   a.axes=[.55,-.1,-.75,.8];
   b.axes=[-.6,.7,1,0];
   a.buttons[0].pressed=true;
   b.buttons[1].pressed=true;
   let frame=manager.read(true);
-  assert.equal(frame.moveY,0);assert.ok(frame.moveX>0&&frame.aimX<0&&frame.aimY>0);
-  assert.ok(frame.second.moveX<0&&frame.second.moveY>0&&frame.second.aimX>0);
+  assert.equal(frame.moveY,0);assert.ok(frame.moveX>0&&frame.aimX===frame.moveX&&frame.aimY===0);
+  assert.ok(frame.second.moveX<0&&frame.second.moveY>0&&frame.second.aimX===frame.second.moveX&&frame.second.aimY===frame.second.moveY);
   assert.equal(frame.shot,'drive');assert.equal(frame.second.shot,'slice');
   assert.ok(frame.shotPressed&&frame.second.shotPressed);
   frame=manager.read(true);

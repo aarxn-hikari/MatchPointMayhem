@@ -35,6 +35,8 @@ namespace ArcadeUI {
     private padIds:string[]=[];
     private menuPrevious=new Set<MenuAction>();
     private padBlocked=false;
+    private repeatAt=0;
+    private lastDirection?:MenuAction;
 
     remap(player:0|1,action:Action,code:string):boolean{
       if(!actions.includes(action)||!/^(Key[A-Z]|Digit\d|Numpad\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|Space|Comma|Period|Slash|Semicolon|Quote|Minus|Equal|Bracket(Left|Right))$/.test(code))return false;
@@ -98,12 +100,23 @@ namespace ArcadeUI {
       }
       let action:MenuAction|undefined;
       for(const value of next)if(!this.menuPrevious.has(value)){action=value;break}
+      const direction=Array.from(next).find(k=>k==='left'||k==='right'||k==='up'||k==='down');
+      if(direction){
+        const now=Date.now();
+        if(direction!==this.lastDirection)this.repeatAt=now+390;
+        else if(!action&&now>=this.repeatAt){action=direction;this.repeatAt=now+150}
+      }
+      this.lastDirection=direction;
       this.menuPrevious=next;
       const keys:Record<string,MenuAction>={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',Escape:'back',Enter:'accept',Space:'accept'};
       for(const code of this.pressed)if(keys[code])action=keys[code];
       this.pressed.clear();
       return action;
     }
+    hudPage=0;
+    private hudDirection=0;
+    heldButtons:number[]=[];
+    stickActive=false;
     read(local=false):MPM.InputFrame{
       const oldCount=this.padCount,pads=this.pads();
       // Losing a pad or changing local slots mid-point must not create a release.
@@ -111,6 +124,16 @@ namespace ArcadeUI {
         this.transition();
         return {moveX:0,moveY:0,aimX:0,aimY:0,pausePressed:true,shotReleased:false};
       }
+      const held=this.heldButtons;
+      held.length=0;
+      this.stickActive=false;
+      if(!this.padBlocked)for(const pad of pads){
+        pad.buttons.forEach((b,i)=>{if(b?.pressed)held.push(i)});
+        this.stickActive ||= Math.hypot(pad.axes[0]||0,pad.axes[1]||0)>.18;
+      }
+      const dir=held.includes(14)?-1:held.includes(15)?1:0;
+      if(dir&&dir!==this.hudDirection)this.hudPage=(this.hudPage+dir+3)%3;
+      this.hudDirection=dir;
       const next=new Set<string>();
       const player=(i:number,pad?:Gamepad):MPM.InputFrame=>{
         const map=this.bindings[i],key=(k:Action)=>Number(this.keys.has(map[k]));
@@ -135,7 +158,7 @@ namespace ArcadeUI {
         this.charging[i]=held;
         return {
           moveX:bounded(stick(0)+key('right')-key('left')),moveY:bounded(stick(1)+key('down')-key('up')),
-          aimX:bounded(stick(2)+key('aimRight')-key('aimLeft')),aimY:bounded(stick(3)+key('aimDown')-key('aimUp')),
+          aimX:bounded(stick(0)+key('aimRight')-key('aimLeft')),aimY:bounded(stick(1)+key('aimDown')-key('aimUp')),
           shot:this.shots[i],shotPressed:pressed,shotHeld:held,shotReleased:(was||pressed)&&!held,
           dash:!!key('dash')||button(4),dashPressed:edge('dash'),abilityPressed:edge('ability'),specialPressed:edge('special'),
           pausePressed:this.pressed.has('Escape')||start&&!this.previous.has(i+'pause')

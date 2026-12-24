@@ -6,7 +6,7 @@ A controller-first arcade tennis roguelite. This is a clean rebuild from the upl
 
 ## Offline snapshots
 
-Download the raw [playable game](offline/Mayhem-Animated.html) or [animation room](offline/Animation-Room.html) and open it in a browser. Both snapshots embed all required artwork. The playable HTML includes the Rally Lab changes. See [QA and integration notes](docs/QA.md) for test results, controls and limitations.
+Download the raw [playable game](offline/Mayhem-Animated.html) or [animation room](offline/Animation-Room.html) and open it in a browser. Both snapshots embed all required artwork. The playable HTML includes single-stick controls and 160 px player cells. See [QA and integration notes](docs/QA.md) for test results, controls and limitations.
 
 The [PNG masters](assets/masters/) are the editable sources for the six characters, stadium, animated spectators and equipment. The runtime uses the smaller [WebP atlases](assets/animations/). The [art study](docs/Art-Study.md) records the earlier design work.
 
@@ -80,8 +80,8 @@ Packages are emitted to `release/`. Build native packages on the target OS or in
 
 | Input | Action |
 |---|---|
-| Left stick | Move around your half of the court |
-| Right stick | Independently aim shot placement |
+| Left stick | Move and aim in screen coordinates, including on serve |
+| D-pad left / right | Cycle controls, gear and skills during play |
 | A | Drive |
 | B | Slice |
 | X | Lob |
@@ -110,7 +110,7 @@ In local 1v1 a single gamepad goes to Player 2 alongside keyboard Player 1. Two 
 
 - Mario Tennis 64 camera composition with Mario Tennis Aces-level effects, translated into a modern pixel-art / 2.5D presentation.
 - Balanced skill-first rallies; readable land markers and court-space rules.
-- Dual-stick movement and aiming; dedicated Drive/Slice/Lob buttons; charge + timing execution.
+- Single-stick movement and aiming; dedicated Drive/Slice/Lob buttons; charge + timing execution.
 - Traditional tennis scoring with short sets in regular tour matches (first to 4 games, win by 2, tiebreak at 3–3); full sets in exhibition and boss encounters. Boss matches are best of five sets. Other matches are best of three.
 - Three starting characters: Rex, Coco, Titan. Mimi, Professor Net and Lucky are challenge unlocks.
 - Three circuits, branching node progression, 3 starting lives, rematch-or-continue choice, reward draft and escalating court chaos.
@@ -119,7 +119,7 @@ In local 1v1 a single gamepad goes to Player 2 alongside keyboard Player 1. Two 
 
 ## Current playable scope / known gaps
 
-This delivery is a **first playable vertical slice**, not the finished commercial game. Included: one-player rallies against a baseline AI, three shot types, independent aim, timing grades, stamina/dash, Hype, special and character abilities, short-set tour scoring, tiebreaks, per-game modifiers/objects, win/loss flow, item draft and local 1v1 input wiring.
+This delivery is a **first playable vertical slice**, not the finished commercial game. Included: one-player rallies against a baseline AI, three shot types, shared gamepad movement and aim, timing grades, stamina/dash, Hype, special and character abilities, short-set tour scoring, tiebreaks, per-game modifiers/objects, win/loss flow, item draft and local 1v1 input wiring.
 
 The following systems are still incomplete or placeholder-level and should not be treated as production-ready: complete player-vs-player balancing, the full 70-item content pool and event-hook matrix, advanced adaptive opponent strategy, multi-phase bosses, court hazards for every modifier, complete branching map/shop/training node content, full manual serving faults/let rules, doubles (out of scope), audio soundtrack, save migration, daily seeds and Steam Deck device certification.
 

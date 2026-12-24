@@ -1,6 +1,46 @@
 # Rally Lab • integration and QA
 
-## Critical bugs
+## Royal Court update • December 23
+
+Both gamepads now move and aim with the left stick. D-pad left and right page through controls, gear and skills. Start pauses. Keyboard aiming remains separate. Active controls light up. During a swing, the shoulder direction is locked at preparation. Retreat uses the opposite view. Line officials stay low between calls and the umpire chair gets a point indicator. The chair sprite remains part of the stadium background. Player cells now preserve the original artwork at 160 px including padding. Some poses still share art, particularly Mimi’s overhead extension. This is not a full redraw.
+
+Repack using `node scripts/pack-players.cjs` with sharp available to Node and PNG files in assets/masters. It trims the toss props, aligns racket hands and writes six WebP sheets. Stadium cells remain 96 px. Keep the atlas viewer and both renderers aligned. Rebuild before testing. The offline game now weighs 6.32 MiB.
+
+Passed `npm run typecheck`, `npm run test:smoke` (28 regression cases), `npm run build`, `node scripts/browser-regression.cjs`, `node scripts/court-check.cjs` and `node scripts/bench.cjs`. The court check uses a simulated pad and four injected court objects at 1920 × 1080 in both renderers. The benchmark at 1366 × 768 sampled 144 and 106 callbacks per second respectively for Pixi and Canvas, p95 7.3 and 7.4 ms. Short samples under headless Brave can vary. No physical pad or native package test.
+
+### Integration paths
+
+- `src/main.ts`
+- `src/input/InputManager.ts`
+- `src/input/Session.ts`
+- `src/render/Motion.ts`
+- `src/render/PixiRenderer.ts`
+- `src/standalone/StandaloneApp.ts`
+- `src/core/Engine.ts`
+- `src/style.css`
+- `src/ui/shell.html`
+- `index.html`
+- `scripts/pack-players.cjs`
+- `scripts/regression-test.cjs`
+- `scripts/browser-regression.cjs`
+- `scripts/build-standalone.cjs`
+- `scripts/court-check.cjs`
+- `assets/animations/preview.html`
+- `assets/animations/rex.webp`
+- `assets/animations/coco.webp`
+- `assets/animations/titan.webp`
+- `assets/animations/mimi.webp`
+- `assets/animations/professor.webp`
+- `assets/animations/lucky.webp`
+- `offline/Mayhem-Animated.html`
+- `offline/Animation-Room.html`
+- `README.md`
+- `AGENTS.md`
+- `docs/QA.md`
+
+## Earlier Rally Lab results
+
+### Critical bugs
 A legal first bounce followed by a ball leaving the court now counts for the hitter. Net and wide shots score once. Point transitions clear stale controls and prevent extra Hype. Service side resets after odd-length games. Tiebreak service rotates and victory needs a two-point lead. A full charm inventory requires an explicit trade. The Pixi menu waits for initialization before accepting clicks.
 
 ## Gameplay and backend
@@ -39,7 +79,7 @@ node scripts/bench.cjs
 The second probe serves the production bundle locally, starts a tour, serves with J and moves with D. It injects a match victory after sampling to exercise reward selection and route entry in both editions. This bypasses the rest of the match.
 
 ## Performance
-Headless Brave on Windows, 1366 × 768 viewport, 100 requestAnimationFrame intervals per edition during a rally, software WebGL allowed. Observed approximately 144 callbacks/s for Pixi and 140 for Canvas, with 7.1 ms p95 in both. The simulation runs at 60 Hz. These short callback samples do not establish sustained GPU throughput, input latency or Steam Deck performance. The offline file is about 3.30 MiB.
+Headless Brave on Windows, 1366 × 768 viewport, 100 requestAnimationFrame intervals per edition during a rally, software WebGL allowed. Observed approximately 144 callbacks/s for Pixi and 140 for Canvas, with 7.1 ms p95 in both. The simulation runs at 60 Hz. These short callback samples do not establish sustained GPU throughput, input latency or Steam Deck performance. The earlier offline file was about 3.30 MiB.
 
 ## Remaining work
 Real two-pad sessions, complete tour endurance, difficulty tuning, the 70-item target, adaptive AI, bespoke boss phases, manual fault and let rules, mid-run save recovery and gamepad remapping need further work or validation. No Windows or Linux package was certified. The cached Electron binary differed from the pinned 45.8.2. Run `npm run desktop` with the pinned binary and use `npm run package:windows` or `npm run package:linux` on the target host. Validate sleep, reconnect and frame pacing on a physical Steam Deck before distribution.

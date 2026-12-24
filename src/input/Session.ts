@@ -9,6 +9,8 @@ namespace ArcadeUI {
       const element=$(id);
       if(element&&element.textContent!==String(value))element.textContent=String(value);
     };
+    $('duel').innerHTML=Motion.portrait(art('rex'))+Motion.portrait(art('coco'));
+    const keys=Array.from(document.querySelectorAll<HTMLElement>('#pad-keys .keycap'));
     const input=new ArcadeUI.InputManager();
     let screen:Screen='title',previous:Screen='title',engine:MPM.GameEngine|null=null;
     let selectedCharacter='rex',rival='coco',pickingRival=false,selectedMode:MPM.RunMode='tour';
@@ -154,14 +156,24 @@ namespace ArcadeUI {
       text('hud-court',s.court.name);text('hud-modifier',s.modifier);text('status-message',s.messageTimer>0?s.message:'');text('toast',s.toastTimer>0?s.toast:'');
       text('ability-indicator',p.abilityCooldown>0?`ABILITY ${p.abilityCooldown.toFixed(1)}s`:'ABILITY READY');const supply=s.run.items.find(i=>i.slot==='consumable'&&!s.run.spent?.includes(i.id));
       text('special-indicator',p.hype>=100?'HYPE SHOT READY':supply?'SPECIAL · '+supply.name:'BUILD HYPE');
-      text('build-indicator',s.run.items.slice(-4).map(i=>i.name).join(' · ')||'NO GEAR YET');text('rally-indicator',`RALLY × ${s.rallyHits}`);
+      text('build-indicator',s.run.items.slice(-4).map(i=>i.name).join(' · ')||'');text('rally-indicator',`RALLY × ${s.rallyHits}`);
       const local=s.mode==='local',serving=sc.server==='player'?0:1;
       const controller=input.padCount>(local?1:0)||local&&input.padCount===1&&serving===1;
       const key=controller?'A':short(input.bindings[serving].drive);
       text('serve-hint',s.phase!=='serve'?'':serving&&!local?'RIVAL SERVES':s.serveTossed?
         (s.serveCharge<.39?'WAIT':s.serveCharge>.71?'LATE':input.toggleCharge?'TAP NOW':'RELEASE!'):
         (local?'P'+(serving+1)+' · ':'')+(input.toggleCharge?'TAP ':'HOLD ')+key+' TO SERVE');
-      text('input-hint',local?['SHARED KEYBOARD','P1 KEYS · P2 PAD','P1 PAD 1 · P2 PAD 2'][input.padCount]:input.padCount?'START · PAUSE':'ESC · PAUSE');
+      const pad=input.padCount>0,page=pad?input.hudPage:0;
+      $('pad-keys').hidden=page!==0;
+      const bindings=input.bindings[0];
+      const labels=pad?['LS','A','B','X','LB','Y','RB','Start']:
+        [[bindings.up,bindings.left,bindings.down,bindings.right].map(short).join(''),...[bindings.drive,bindings.slice,bindings.lob,bindings.dash,bindings.ability,bindings.special].map(short),'Esc'];
+      keys.forEach((el,i)=>{
+        if(el.textContent!==labels[i])el.textContent=labels[i];
+        el.classList.toggle('pressed',pad&&(i===0?input.stickActive:input.heldButtons.includes([-1,0,1,2,4,3,5,9][i])));
+      });
+      text('pad-info',page===1?'GEAR · '+(s.run.items.map(v=>v.name).join(' / ')||'Empty') :page===2?s.playerCharacter.abilityName+' · '+s.playerCharacter.abilityDescription+' / HYPE · '+s.playerCharacter.hypeName:'');
+      text('input-hint',pad?'◀  '+['CONTROLS','EQUIPMENT','SKILLS'][page]+'  ▶   ·   D-PAD'+(local?(input.padCount===1?'  /  P2 PAD':'  /  2 PADS'):''):'TFGH · AIM  /  ESC · PAUSE');
       text('p2-status',local?'P2 · STA '+Math.round(s.rival.stamina)+'% · HYPE '+Math.round(s.rival.hype)+'%':'');
     
     }
@@ -183,7 +195,10 @@ namespace ArcadeUI {
         if(action==='back'||action==='accept')input.capture('Escape');
         return;
       }
-      if(action==='back'){back();return}
+      if(action==='back'){
+        const cancel=options().find(b=>b.textContent==='CANCEL');
+        if(cancel)cancel.click();else back();return;
+      }
       const list=options();if(!list.length)return;
       const current=list.indexOf(document.activeElement as HTMLButtonElement);
       if(action==='start'&&screen==='pause'){show('game');return}
@@ -203,7 +218,7 @@ namespace ArcadeUI {
           if(ahead>2&&ahead+across*2<best){best=ahead+across*2;target=i}
         });
       }
-      list[target].focus();sound('ui');
+      list[target].focus({preventScroll:true});list[target].scrollIntoView({block:'nearest'});sound('ui');
     }
     function select(mode:MPM.RunMode){pickingRival=false;selectedMode=mode;show('select')}
     $('btn-start').onclick=()=>select('tour');

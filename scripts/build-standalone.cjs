@@ -17,3 +17,7 @@ fs.mkdirSync(dist, { recursive: true });
 const output = path.join(dist, 'match-point-mayhem-offline.html');
 fs.writeFileSync(output, html, 'utf8');
 console.log(`Standalone build: ${output} (${(Buffer.byteLength(html)/1024).toFixed(1)} KB)`);
+
+const room=fs.readFileSync(path.join(root,'assets/animations/preview.html'),'utf8');
+const roomArt=Object.fromEntries(Object.entries(sprites).filter(([key])=>key!=='items'&&key!=='arena'));
+fs.writeFileSync(path.join(dist,'Animation-Room.html'),room.replace("im.src=id+'.webp'",()=> 'im.src='+JSON.stringify(roomArt)+'[id]'));
