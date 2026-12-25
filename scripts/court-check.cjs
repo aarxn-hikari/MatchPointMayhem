@@ -29,12 +29,8 @@ const {pathToFileURL}=require('node:url'),path=require('node:path');
    s.messageTimer=0;
  });
  await page.waitForTimeout(300);await capture('game');
- assert.deepEqual(await page.evaluate(()=>Motion.props(game.stateView,0,true).map(x=>x.index)),[20,22,21]);
- assert.ok(await page.evaluate(()=>{
-   const colors=[];
-   Motion.groundFx({oval(){},line(){},box(x,y,w,h,c){colors.push(c)}},game.stateView,0,true);
-   return colors.includes(0xff5228);
- }));
+ assert.deepEqual(await page.evaluate(()=>Array.from(document.querySelectorAll('#stage canvas')).map(c=>[c.width,c.height])),[[1920,1080]]);
+ assert.equal(await page.evaluate(()=>game.stateView.objects.filter(o=>o.active).length),4);
  await tap(15);assert.match(await page.innerText('#pad-info'),/GEAR/);
  await tap(15);assert.match(await page.innerText('#pad-info'),/HYPE/);
  await tap(15);

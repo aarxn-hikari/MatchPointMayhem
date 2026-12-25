@@ -4,5 +4,5 @@
     "strict": true, "skipLibCheck": true, "outFile": "public/core.js",
     "removeComments": true, "noEmitOnError": true
   },
-  "files": ["src/core/Engine.ts", "src/core/Tour.ts", "src/render/Motion.ts", "src/input/InputManager.ts", "src/input/TourUI.ts", "src/input/Session.ts"]
+  "files": ["src/core/Engine.ts", "src/core/Tour.ts", "src/render/Motion.ts", "src/render/Voxels.ts", "src/input/InputManager.ts", "src/input/TourUI.ts", "src/input/Session.ts"]
 }

@@ -10,7 +10,7 @@ const input={moveX:0,moveY:0,aimX:0,aimY:0};
 const raw=fs.readFileSync(path.join(root,'dist/match-point-mayhem-offline.html'),'utf8');
 for(const id of [...MPM.CHARACTERS.map(c=>c.id),'arena','stands','items']){
   const bytes=fs.readFileSync(path.join(root,'assets/animations',id+'.webp'));
-  assert(raw.includes(bytes.toString('base64')),id+' missing in offline build');
+  assert(bytes.length>0&&!raw.includes(bytes.toString('base64')),id+' leaked into voxel build');
 }
 for(const c of MPM.CHARACTERS){
   assert(Motion.profiles[c.id]);
@@ -47,4 +47,4 @@ for(const hz of [30,60,120,144]){
   assert.equal(e.stateView.phase,'rally');
 }
 assert.equal(new Set(Array.from({length:100},(_,i)=>Motion.crowd(i*.1,i%2===0).map(v=>v.index)).flat()).size,16);
-console.log('PASS: six players, both directions, all clips, serve edges, stadium frames and embedded art');
+console.log('PASS: six players, both directions, all clips, serve edges, stadium frames and archived pixel art isolation');

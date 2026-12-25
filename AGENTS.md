@@ -9,7 +9,7 @@ Match Point Mayhem is a **skill-first arcade tennis roguelite**. The rally shoul
 The current product baseline is defined by the latest owner-approved decisions and `Match_Point_Mayhem_GDD_v1.0.md` (when that file is present in the workspace). Important locked decisions:
 
 - **Camera:** elevated Mario Tennis-style view from behind the near baseline, looking toward the far player. It is not isometric and not a flat side view.
-- **Presentation:** 2.5D hybrid. Perspective court and depth-aware scene; handcrafted pixel-art characters; 3D ball position/velocity; shadows, landing markers, modern VFX and restrained camera emphasis.
+- **Presentation:** minimalist voxel 3D, articulated characters and a fixed elevated perspective. Keep gameplay and rendering separate.
 - **Core controls:** left stick moves and aims, D-pad left/right changes the HUD; dedicated Drive / Slice / Lob buttons; hold to charge and release near contact; timing determines quality.
 - **Gameplay:** full-court movement within each player's own half; positioning, anticipation, shot selection and timing are essential.
 - **Scoring:** traditional Love / 15 / 30 / 40 / Deuce / Advantage. Regular and elite Tour matches use best-of-three short sets (first to four games, win by two, tiebreak at 3–3). Major matches and circuit bosses use best-of-five full sets (first to six games, win by two, tiebreak at 6–6). Tiebreak is first to seven, win by two unless a clearly specified tournament rule says otherwise. Exhibition and local presets are configurable.
@@ -31,7 +31,7 @@ Current important paths:
 |---|---|---|
 | Gameplay/domain core | `src/core/Engine.ts` | `MPM` namespace, types/data, seeded RNG, match/run state, ball physics, scoring, AI and item effects |
 | Input | `src/input/InputManager.ts` | Keyboard/Gamepad API sampling into `MPM.InputFrame` |
-| Pixi renderer | `src/render/PixiRenderer.ts` | PixiJS 8 scene, perspective court, sprites, ball, markers, particles, effects |
+| Pixi renderer | `src/render/PixiRenderer.ts` | PixiJS 8 scene, shared voxel scene presentation |
 | Browser app / UI flow | `src/main.ts`, `src/ui/shell.html`, `src/style.css` | Screen flow, HUD, menu actions, render loop and responsive presentation |
 | Offline app | `src/standalone/StandaloneApp.ts` | Canvas2D standalone renderer/application using the same `MPM` core |
 | Desktop shell | `electron/main.cjs` | Electron wrapper for the built browser project |
@@ -45,7 +45,7 @@ Current important paths:
 2. `MPM.GameEngine.stateView` currently returns the live engine state object. Consumers must treat it as **read-only by convention**. Do not mutate it in renderer/UI code. Prefer adding explicit engine commands or a read-only snapshot type for new interactions.
 3. `MPM.GameEngine.update(realDt, inputFrame)` advances the fixed-step simulation. Rendering must never own or alter game physics.
 4. The core currently raises `mpm:sfx` as a browser event for audio integration. Keep browser-only APIs out of simulation logic except for this established compatibility event; prefer typed events or an adapter if that boundary is refactored.
-5. Use the six 160 px player atlases and 96 px stadium cells. Keep source PNG masters intact.
+5. Use src/render/Voxels.ts for both renderers. Preserve the former pixel atlases and masters for historical reference.
 6. The browser/Pixi and offline/Canvas apps share the gameplay core but have separate renderers. Any gameplay change must preserve both paths; any new renderer-only feature should have a deliberate fallback or a documented offline limitation.
 
 ## 3. Source-of-truth precedence

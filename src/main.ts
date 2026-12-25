@@ -1,4 +1,4 @@
-import { art } from './render/art';
+
 /// <reference path="./core/Engine.ts" />
 
 import { PixiRenderer } from './render/PixiRenderer';
@@ -8,7 +8,7 @@ async function boot(){
   const preview=new MPM.GameEngine(20261219,'training','rex');
   await renderer.init(document.getElementById('stage')!);
   document.body.classList.remove('starting');
-  ArcadeUI.start(art,(engine,page)=>renderer.render(engine?.stateView??preview.stateView,page==='pause'||page==='settings',!engine||page==='title'||page==='select'));
+  ArcadeUI.start((engine,page)=>renderer.render(engine?.stateView??preview.stateView,page==='pause'||page==='settings',!engine||page==='title'||page==='select'));
 }
 boot().catch(err=>{
   console.error(err);

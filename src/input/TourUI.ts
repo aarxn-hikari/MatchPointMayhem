@@ -1,6 +1,6 @@
 /// <reference path="../core/Tour.ts" />
 namespace ArcadeUI {
-  export function tourPanel(engine:MPM.GameEngine,art:(key:string)=>string,advance:()=>void){
+  export function tourPanel(engine:MPM.GameEngine,advance:()=>void){
     const s=engine.stateView,r=s.run,draft=s.phase==='draft';
     const get=(id:string)=>document.getElementById(id)!;
     const root=get(draft?'reward-cards':'route-cards');
@@ -35,7 +35,7 @@ namespace ArcadeUI {
       const tags=it.tags.join(' + ');
       const price=draft?'':' · '+it.cost+' COINS';
       const html='<span class="rarity">'+it.rarity+' · '+it.slot+'</span>'+
-        '<div class="item-icon">'+Motion.item(art('items'),it.icon)+'</div><strong>'+it.name+
+        '<div class="item-icon">'+Voxels.icon(it.icon)+'</div><strong>'+it.name+
         '</strong><p>'+it.description+'</p><small>'+tags+'</small><span class="card-action">'+label+price+'</span>';
       return button(draft?root:shop!,html,()=>take(it),'reward-card '+it.rarity.toLowerCase(),!draft&&r.coins<it.cost);
     }

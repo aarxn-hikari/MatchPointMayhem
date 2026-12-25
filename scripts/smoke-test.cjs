@@ -79,7 +79,7 @@ s.phase = 'matchLost'; lifeTest.retryMatch(); assert(s.run.lives === 1, 'Failed 
 
 // Standalone HTML should include all sprite data and both scripts without build placeholders.
 const html = fs.readFileSync(path.join(root, 'dist/match-point-mayhem-offline.html'), 'utf8');
-assert(html.includes('var MPM_SPRITES ='), 'Standalone sprite data missing');
+assert(html.includes('Voxels.Scene')&&!html.includes('data:image/webp'), 'Expected self-contained 3D scene');
 assert(html.includes('function boot()') || html.includes('boot();'), 'Standalone runtime missing');
 assert(!html.includes('__SPRITES__') && !html.includes('__RUNTIME__'), 'Standalone template placeholder was not replaced');
 
@@ -99,7 +99,7 @@ console.log('PASS: deuce and advantage scoring');
 console.log('PASS: short/full-set tiebreak triggers and serve rotation');
 console.log('PASS: tiebreak win-by-two');
 console.log('PASS: rematch life penalties');
-console.log('PASS: standalone HTML bundling and embedded sprites');
+console.log('PASS: standalone HTML bundling and voxel renderer');
 console.log('PASS: UI DOM reference integrity');
 console.log('PASS: standalone startup boot');
 

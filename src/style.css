@@ -111,3 +111,35 @@ button:disabled{opacity:.55;cursor:default}
 #screen-title .eyebrow{display:block}
 #screen-game #build-indicator{bottom:12%;font-size:clamp(11px,.86vw,17px)}
 @media(max-width:910px){#screen-title .logo{font-size:min(8vw,7vh,56px)}}
+
+/* Voxel Tour */
+#stage canvas{width:100%;height:100%;display:block;object-fit:contain;image-rendering:auto}
+#screen-title.screen{background:linear-gradient(90deg,#122345f5 0%,#102446dc 31%,#11274512 55%,transparent 78%)}
+#screen-title .logo{font-style:normal;letter-spacing:-.06em;line-height:1;transform:none;-webkit-text-stroke:0;text-shadow:0 .08em #263454;color:#fffdf2}
+#screen-title .logo span{color:#65f6cf;text-shadow:0 .08em #178780,0 .13em #152945}
+#screen-title .eyebrow{color:#ffcf66;letter-spacing:.23em}
+.panel,.bars,.controls,.tour-box,.scoreboard,#serve-hint,.toast,#p2-status{border:0;border-radius:0;box-shadow:0 6px 0 #101c34;background:#182946f5;color:#fffdf2}
+.panel{border-top:6px solid #62e7cd}
+.panel button,.menu-grid button{border:0;border-radius:0;background:#314c6a;color:#fffdf2;box-shadow:0 5px #0f2038;transition:background .12s,translate .12s;font-style:normal}
+#btn-start,.panel button.gold:not(#btn-local){background:#ffd160;color:#132340;box-shadow:0 5px #bd7b29}
+.panel button:focus,.panel button:hover:enabled{background:#69f3d1;color:#102744;outline:0;filter:none;box-shadow:0 5px #1a8a80;translate:0 -2px}
+.panel button:focus small,.panel button:focus p,.panel button:focus span,.panel button:focus strong{color:#142e45}
+.character-art{background:#c1e4e3;border-radius:0}
+.character-card.selected{box-shadow:inset 0 0 0 3px #65f6cf}
+.panel .logo{font-style:normal;text-shadow:none}
+#screen-game:before{display:none}
+#hud-player,#stamina-number{color:#66edce}
+#hud-rival,#hype-number{color:#ff9b83}
+.bar,.bar-fill,.keycap,#hud-player-points,#hud-rival-points{border-radius:0}
+.bar-fill{background:#54edbd}.hype-fill{background:#ff895f}
+#hud-deck .keycap{border:0;background:#37516b}
+#serve-hint{background:#172b42;color:#ffd160;transform:translateX(-50%);font-style:normal}
+#screen-game .match-message{font-style:normal;transform:none;text-shadow:0 3px #132641}
+.item-icon{height:84px}
+@media(max-width:910px),(max-height:600px){#screen-title .panel{background:#172a45f5}}
+@media(max-width:600px){#serve-hint{transform:none}}
+
+#screen-title .panel button:focus{background:#69f3d1;box-shadow:0 5px #138876;color:#122345;outline:3px solid #fff;outline-offset:3px}
+#btn-start:not(:focus){background:#314c6a;color:white;box-shadow:0 5px #0f2038}
+
+#serve-hint.contact-ready{background:#62f2bf;color:#0c3441;box-shadow:0 5px #156b64}

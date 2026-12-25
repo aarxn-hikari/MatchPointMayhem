@@ -141,6 +141,25 @@ namespace MPM {
     state: EngineState;
     rng: SeededRNG;
     private accumulator = 0;
+    private buffered:Partial<Record<Side,{shot:ShotType;charge:number;x:number;y:number;ticks:number}>>={};
+    // Human inputs can precede a legal contact by six simulation steps.
+    private swingInput(f:Fighter,q:InputFrame,dt:number){
+      const s=this.state;
+      if(q.shotPressed&&f.charge<=0){
+        delete this.buffered[f.side];
+        f.strokeSide=f.facing;f.chargeShot=q.shot||'drive';f.charge=.001;
+      }
+      if(q.shotHeld&&f.charge>0)f.charge=clamp(f.charge+dt,0,1.05);
+      if(q.shotReleased&&f.charge>0){
+        if(s.ball.lastHitter!==f.side&&f.frozen<=0&&f.recovery<=0)
+          this.buffered[f.side]={shot:f.chargeShot,charge:f.charge,x:q.aimX,y:q.aimY,ticks:6};
+        f.charge=0;
+      }
+      const request=this.buffered[f.side];if(!request)return;
+      if(f.frozen>0||f.recovery>0||s.ball.lastHitter===f.side){delete this.buffered[f.side];return}
+      this.attemptHit(f,request.shot,request.charge,request.x,request.y,request.ticks>0);
+      if(s.ball.lastHitter===f.side||--request.ticks<0)delete this.buffered[f.side];
+    }
     private rivalReaction = 0;
     private rivalServeWait = 0;
     private style=OPPONENTS[0];
@@ -178,6 +197,7 @@ namespace MPM {
       }
     }
     cancelCharge():void{
+      this.buffered={};
       const s=this.state;
       this.pending=undefined;
       s.player.charge=s.rival.charge=s.serveCharge=0;s.serveTossed=false;
@@ -217,6 +237,7 @@ namespace MPM {
       s.message=`GAME ROLL · ${s.modifier}`;s.messageTimer=1.5;
     }
     private resetPoint():void {
+      this.buffered={};
       const s=this.state;s.player.strokeSide=s.rival.strokeSide=undefined;s.player.motion=s.rival.motion=undefined;s.player.dashUntil=s.rival.dashUntil=0;s.player.x=(s.score.serviceSide===0?-1.9:1.9);s.player.facing=s.player.x<0?1:-1;s.rival.facing=-s.player.facing;s.player.y=20.5;s.player.vx=s.player.vy=0;s.player.charge=0;s.player.swing=0;s.player.dashCooldown=0;s.player.recovery=0;
       s.rival.x=-s.player.x*.45;s.rival.y=3.5;s.rival.vx=s.rival.vy=0;s.rival.swing=0;s.rival.charge=0;s.rival.frozen=0;
       s.ball={x:s.score.server==='player'?s.player.x:s.rival.x,y:s.score.server==='player'?20.3:3.7,z:.65,vx:0,vy:0,vz:0,spin:0,lastHitter:s.score.server,bounces:0,lastBounceSide:null,trail:[],fire:s.run.items.some(i=>i.effect==='fire'),ghost:0};
@@ -283,10 +304,8 @@ namespace MPM {
       else this.updateAI(dt);
       if(s.phase==='serve')this.updateServe(dt,input,stats);
       else if(s.phase==='rally'||s.phase==='training'){
-        if(input.shotPressed&&p.charge<=0){p.strokeSide=p.facing;p.chargeShot=input.shot||'drive';p.charge=0.001;}
-        if(input.shotHeld&&p.charge>0)p.charge=clamp(p.charge+dt,0,1.05);
-        if(input.shotReleased&&p.charge>0){this.attemptHit(p,p.chargeShot,p.charge,input.aimX,input.aimY);p.charge=0;}
-        if(s.mode==='local'&&input.second){const q=input.second;if(q.shotPressed&&r.charge<=0){r.strokeSide=r.facing;r.chargeShot=q.shot||'drive';r.charge=.001;}if(q.shotHeld&&r.charge>0)r.charge=clamp(r.charge+dt,0,1.05);if(q.shotReleased&&r.charge>0){this.attemptHit(r,r.chargeShot,r.charge,q.aimX,q.aimY);r.charge=0;}}
+        this.swingInput(p,input,dt);
+        if(s.mode==='local'&&input.second)this.swingInput(r,input.second,dt);
         this.updateBall(dt);
       }
     }
@@ -345,19 +364,31 @@ namespace MPM {
       }
       this.sfx(perfect?'perfect':'hit');this.rivalReaction=this.style.reaction;
     }
-    private attemptHit(f:Fighter,shot:ShotType,charge:number,aimX:number,aimY:number):void {
-      const s=this.state;const b=s.ball;if(s.phase!=='rally'&&s.phase!=='training')return;
-      const near=f.side==='player',dir=near?-1:1,c=near?s.playerCharacter:s.rivalCharacter;
+    private contact(f:Fighter,shot:ShotType){
+      const s=this.state,b=s.ball,near=f.side==='player',dir=near?-1:1,c=near?s.playerCharacter:s.rivalCharacter;
       const stats=near?this.stats:statsForBuild([],c);
       const d=len(b.x-f.x,b.y-f.y),atNet=Math.abs(f.y-12)<4.5;
       const smash=shot==='drive'&&b.z>2.45,volley=atNet&&!b.bounces&&!smash;
-      const reach=2.25*stats.reach*(c.id==='professor'&&f.abilityTime?1.4:1)*(volley?.94:1);
-      if(f.frozen>0||f.recovery>0||b.lastHitter===f.side||(b.y-12)*dir>.05||d>reach||b.z>(smash?4.8:3.1)){
-        if(near||s.mode==='local'){s.message=b.z>3.1?'TOO HIGH!':'TOO FAR!';s.messageTimer=.35;}
+      const human=near||s.mode==='local';
+      const reach=(human?3:2.25)*stats.reach*(c.id==='professor'&&f.abilityTime?1.4:1)*(volley?.94:1);
+      const tooHigh=b.z>(smash?(human?5.3:4.8):(human?3.6:3.1));
+      const legal=(s.phase==='rally'||s.phase==='training')&&f.frozen<=0&&f.recovery<=0&&
+        b.lastHitter!==f.side&&(b.y-12)*dir<=.05&&d<=reach&&!tooHigh;
+      return {legal,tooHigh,near,dir,c,stats,d,atNet,smash,volley,human};
+    }
+    canReturn(side:Side):boolean{
+      const f=this.state[side];
+      return this.contact(f,f.charge?f.chargeShot:'drive').legal;
+    }
+    private attemptHit(f:Fighter,shot:ShotType,charge:number,aimX:number,aimY:number,waiting=false):void {
+      const s=this.state;const b=s.ball;if(s.phase!=='rally'&&s.phase!=='training')return;
+      const {legal,tooHigh,near,dir,c,stats,d,atNet,smash,volley,human}=this.contact(f,shot);
+      if(!legal){
+        if(human&&!waiting){s.message=tooHigh?'TOO HIGH!':'TOO FAR!';s.messageTimer=.35;}
         return;
       }
       f.contactKind=smash?'smash':volley?'volley':'ground';
-      if(!f.charge)f.strokeSide=f.facing;f.motion=shot;f.motionAt=f.animTime;f.swing=.28;
+      if(!f.charge&&!this.buffered[f.side])f.strokeSide=f.facing;f.motion=shot;f.motionAt=f.animTime;f.swing=.28;
       const timing=(d/stats.reach+Math.abs(b.z-(smash?3.25:1.15))*.32)/stats.control;
       const quality=f.autoTime?'PERFECT':charge<.07?'EARLY':timing<.81*stats.perfectWindow?'PERFECT':timing<1.65?'GOOD':b.bounces?'LATE':'EARLY';
       const perfect=quality==='PERFECT',powerCharge=Math.min(charge,.85,f.stamina/13);
@@ -461,7 +492,6 @@ namespace MPM {
       for(const o of s.objects){if(!o.active||b.shot==='ultimate'||b.z>1.4)continue;if(o.kind==='bumper'&&Math.hypot(o.x-b.x,o.y-b.y)<o.radius){b.vx+=(b.x-o.x)*5;b.vy+=(b.y-o.y)*5;o.active=false;s.run.coins+=3;this.burst(b.x,b.y,0,0xffcb65,10);}
         if(o.kind==='crate'&&Math.hypot(o.x-b.x,o.y-b.y)<o.radius){o.active=false;s.run.coins+=5;this.spawnPickup(b.x,b.y);}
         if(o.kind==='lava'&&Math.hypot(o.x-b.x,o.y-b.y)<o.radius&&o.timer<=0){o.timer=1.1;this.burst(o.x,o.y,0,0xff6b48,12);}}
-      if(s.mode!=='local'&&b.lastHitter==='rival'&&b.y>11.2){const d=len(b.x-s.player.x,b.y-s.player.y);if(d<1.45&&b.z<4.2&&s.player.charge<=0){s.toast='IN RANGE — HOLD A SHOT';s.toastTimer=.05;}}
       for(const o of s.objects)o.timer=Math.max(0,o.timer-dt);
       if(s.doubleBall&&!s.secondBall){s.secondBall={...b,x:b.x+.35,y:b.y,z:b.z+1,trail:[]};}
       if(s.secondBall){const b2=s.secondBall;b2.x+=b2.vx*dt;b2.y+=b2.vy*dt;b2.z+=b2.vz*dt;b2.vz-=18*dt;if(b2.z<=0){b2.z=0;b2.vz=Math.abs(b2.vz)*.4;}if(b2.z===0&&b2.vz<1.2)s.secondBall=null;}

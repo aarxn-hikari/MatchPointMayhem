@@ -456,3 +456,28 @@ test('shot effects give distinct trail colors and keep the ball in reduced motio
   }
   assert.equal(colors.size,3);
 });
+
+test('larger contact zone for both humans keeps Perfect, net and height restrictions',()=>{
+  for(const side of ['player','rival'])for(const [dx,z,shot,ok] of [[2.9,1,'drive',true],[3.1,1,'drive',false],[2.5,3.5,'lob',true],[1,3.7,'slice',false],[2.7,5.1,'drive',true],[0,5.4,'drive',false]]){
+    const e=engine(),s=e.stateView,f=s[side];
+    s.phase='rally';
+    Object.assign(s.ball,{x:f.x+dx*(side==='player'?s.playerCharacter:s.rivalCharacter).reach,y:f.y,z,lastHitter:side==='player'?'rival':'player'});
+    f.charge=.45;f.chargeShot=shot;assert.equal(e.canReturn(side),ok);
+    e.attemptHit(f,shot,.45,0,0);
+    assert.equal(f.returns,Number(ok));assert.equal(f.perfects,0);
+    f.recovery=0;Object.assign(f,{y:side==='player'?12.9:11.1});
+    Object.assign(s.ball,{x:f.x,y:side==='player'?11.8:12.2,z:1,lastHitter:side==='player'?'rival':'player'});
+    e.attemptHit(f,shot,.5,0,0);assert.equal(f.returns,Number(ok));
+  }
+});
+test('early swing expires after six follow-up ticks and cancels on pause',()=>{
+  for(const delay of [6,7,-1]){
+    const e=engine(),s=e.stateView,p=s.player;s.phase='rally';
+    Object.assign(s.ball,{x:p.x,y:p.y-3.5,z:1,lastHitter:'rival'});
+    p.charge=.44;e.swingInput(p,{...zero,shotReleased:true},1/60);
+    if(delay<0)e.cancelCharge();
+    for(let i=1;i<delay;i++)e.swingInput(p,zero,1/60);
+    s.ball.y=p.y-2.8;e.swingInput(p,zero,1/60);e.swingInput(p,zero,1/60);
+    assert.equal(p.returns,Number(delay===6));
+  }
+});

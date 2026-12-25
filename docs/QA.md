@@ -1,3 +1,46 @@
+# Voxel Tour • December 25
+
+## Behavior
+
+Six articulated block models, four court palettes, animated stands, officials, net, hazards, menus and a rotatable Voxel Studio. The scene projects shaded cuboids into Canvas2D with depth sorting. Pixi presents the same scene as a texture. The older pixel-art viewer is archived for comparison.
+
+For both human players, base reach rises from 2.25 to 3 court units before player, ability and volley modifiers. Height caps are 3.6 and 5.3 for ordinary shots and overhead drives respectively. The six-step input buffer holds an early release for up to 100 ms and clears on pause or point reset. The contact hint calls the same eligibility check as the swing. Perfect timing, opponent AI reach and legal side restrictions remain unchanged.
+
+## Verification
+
+Passed `npm run typecheck`, `npm run test:smoke` including 30 regression cases and `npm run build`. Then ran `node scripts/browser-regression.cjs`, `node scripts/court-check.cjs` and `node scripts/bench.cjs` with Playwright and headless Brave. The studio displayed all six models across eight choices. Both editions handled a simulated pad, HUD pages, settings and a 1920 × 1080 court with injected props. At 1366 × 768, both returned about 144 animation callbacks per second with p95 7.1 ms in a 100-interval rally sample. This is a short local measurement. Hardware controllers, desktop packages and sustained device performance remain unverified. Vite reports the existing config and classic script warnings.
+
+## Integration and limits
+
+Rebuild both targets together. The camera is fixed during matches. Some equipment icons share geometry. Objects are sorted by depth without a per-pixel depth buffer, so intersecting shapes can overlap. The studio demonstrates animation poses separately from live physics.
+
+- `index.html`
+- `src/ui/shell.html`
+- `src/ui/voxel-room.html`
+- `src/style.css`
+- `src/main.ts`
+- `src/input/Session.ts`
+- `src/input/TourUI.ts`
+- `src/core/Engine.ts`
+- `src/render/Voxels.ts`
+- `src/render/PixiRenderer.ts`
+- `src/standalone/StandaloneApp.ts`
+- `tsconfig.core.json`
+- `tsconfig.standalone.json`
+- `scripts/animation-test.cjs`
+- `scripts/build-standalone.cjs`
+- `scripts/regression-test.cjs`
+- `scripts/smoke-test.cjs`
+- `scripts/browser-regression.cjs`
+- `scripts/court-check.cjs`
+- `offline/Mayhem-Animated.html`
+- `offline/Animation-Room.html`
+- `AGENTS.md`
+- `README.md`
+- `docs/QA.md`
+
+---
+
 # Rally Lab • integration and QA
 
 ## Royal Court update • December 23

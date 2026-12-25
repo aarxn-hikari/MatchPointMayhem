@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mayhem · Voxel Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:4vh 4vw;background:#122447;color:#fafffa;font:16px Arial,sans-serif}
+main{max-width:1150px;margin:auto}h1{font:900 clamp(26px,5vw,52px)/1 Arial;letter-spacing:-.05em;margin:0 0 22px}em{color:#6ce8cc;font-style:normal}
+nav,section{display:flex;flex-wrap:wrap;align-items:center;gap:16px}section{margin-top:28px;display:grid;grid-template-columns:repeat(3,1fr)}
+select,button{padding:12px 20px;background:#64efd0;border:none;font:bold 16px Arial;color:#132740;cursor:pointer;box-shadow:0 4px #31997e}
+figure{margin:0;background:#b6e4df;box-shadow:0 6px #081735}canvas{display:block;width:100%}figcaption{padding:12px;background:#24395c;color:#fff;font-weight:bold}
+input{accent-color:#ffcd68;vertical-align:middle}
+@media(max-width:700px){section{grid-template-columns:1fr 1fr}}
+</style><main><h1>MATCH POINT <em>/ VOXEL STUDIO</em></h1>
+<nav><select id="clip" aria-label="Animation"></select><button id="play">Pause</button><label>Rotate <input type="range" id="yaw" min="-180" max="180" value="-30"></label><button id="rear">Back view</button><label>Speed <input type="range" id="speed" min=".1" max="1.5" step=".1" value="1"></label></nav>
+<section></section></main>
+<script>/* __CORE__ */</script>
+<script>
+const get=id=>document.getElementById(id);
+for(const k of ['idle','walk','run','serve','drive','slice','lob','ultimate'])get('clip').add(new Option(k.toUpperCase(),k));
+const models=MPM.CHARACTERS.map(c=>{
+ const card=document.createElement('figure');card.innerHTML='<canvas width="520" height="540"></canvas><figcaption>'+c.name+'</figcaption>';
+ document.querySelector('section').appendChild(card);return card.firstChild;
+});
+let time=0,last=performance.now(),paused=false;
+get('play').onclick=()=>{paused=!paused;get('play').textContent=paused?'Play':'Pause'};
+get('rear').onclick=()=>get('yaw').value=Number(get('yaw').value)===180?-30:180;
+get('clip').onchange=()=>time=0;
+function animate(now){
+ if(now-last>=30){
+  if(!paused)time+=(now-last)/1000*Number(get('speed').value);
+  last=now;
+  models.forEach((cv,i)=>Voxels.preview(cv,MPM.CHARACTERS[i],get('clip').value,time,Number(get('yaw').value)*Math.PI/180));
+ }
+ requestAnimationFrame(animate)
+}
+requestAnimationFrame(animate)
+</script></html>

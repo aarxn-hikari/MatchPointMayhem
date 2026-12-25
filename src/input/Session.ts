@@ -3,13 +3,12 @@
 namespace ArcadeUI {
   export let reducedMotion=false;
   type Screen='title'|'select'|'game'|'draft'|'lost'|'over'|'pause'|'exhibitionEnd'|'settings'|'route';
-  export function start(art:(key:string)=>string,draw:(engine:MPM.GameEngine|null,screen:Screen)=>void){
+  export function start(draw:(engine:MPM.GameEngine|null,screen:Screen)=>void){
     const $=(id:string)=>document.getElementById(id)!;
     const text=(id:string,value:string|number)=>{
       const element=$(id);
       if(element&&element.textContent!==String(value))element.textContent=String(value);
     };
-    $('duel').innerHTML=Motion.portrait(art('rex'))+Motion.portrait(art('coco'));
     const keys=Array.from(document.querySelectorAll<HTMLElement>('#pad-keys .keycap'));
     const input=new ArcadeUI.InputManager();
     let screen:Screen='title',previous:Screen='title',engine:MPM.GameEngine|null=null;
@@ -112,7 +111,7 @@ namespace ArcadeUI {
     }
     function showRoute(){
       if(!engine)return;
-      tourPanel(engine,art,advance);
+      tourPanel(engine,advance);
       show('route');
     }
     function advance(){
@@ -129,7 +128,7 @@ namespace ArcadeUI {
     function buildCharacterCards():void{
       const chosen=pickingRival?rival:selectedCharacter;const root=$('character-grid');root.innerHTML='';
       for(const c of MPM.CHARACTERS){const locked=!savedUnlocked.includes(c.id);const card=document.createElement('button');card.className='character-card'+(locked?' locked':'')+(c.id===chosen?' selected':'');card.disabled=locked;
-        card.innerHTML=`<div class="character-art">${Motion.portrait(art(c.id))}</div><div class="character-copy"><strong>${c.name}</strong><small>${c.title}</small><p>${locked?c.unlock:c.description}</p><span>SPD ${Math.round(c.speed*100)} · PWR ${Math.round(c.power*100)} · REACH ${Math.round(c.reach*100)}</span></div>`;
+        card.innerHTML=`<div class="character-art">${Voxels.icon(c.id)}</div><div class="character-copy"><strong>${c.name}</strong><small>${c.title}</small><p>${locked?c.unlock:c.description}</p><span>SPD ${Math.round(c.speed*100)} · PWR ${Math.round(c.power*100)} · REACH ${Math.round(c.reach*100)}</span></div>`;
         card.addEventListener('click',()=>{if(pickingRival)rival=c.id;else selectedCharacter=c.id;buildCharacterCards();$('btn-play').focus();});root.appendChild(card);
       }
       $('selected-character-name').textContent=MPM.CHARACTERS.find(c=>c.id===chosen)?.name||'REX';
@@ -137,7 +136,7 @@ namespace ArcadeUI {
     }
     function showDraft(){
       if(!engine)return;
-      tourPanel(engine,art,advance);
+      tourPanel(engine,advance);
       show('draft');
     }
     function showLoss():void{if(!engine)return;const s=engine.stateView;text('btn-continue',s.run.node===5?'END TOUR':'ACCEPT & CONTINUE');
@@ -160,7 +159,10 @@ namespace ArcadeUI {
       const local=s.mode==='local',serving=sc.server==='player'?0:1;
       const controller=input.padCount>(local?1:0)||local&&input.padCount===1&&serving===1;
       const key=controller?'A':short(input.bindings[serving].drive);
-      text('serve-hint',s.phase!=='serve'?'':serving&&!local?'RIVAL SERVES':s.serveTossed?
+      const receiver=s.ball.lastHitter==='player'?'rival':'player';
+      const ready=(local||receiver==='player')&&engine.canReturn(receiver);
+      $('serve-hint').classList.toggle('contact-ready',ready);
+      text('serve-hint',s.phase!=='serve'?(ready?(local?(receiver==='player'?'P1 · ':'P2 · '):'')+(s[receiver].charge?(input.toggleCharge?'TAP NOW':'RELEASE!'):'IN RANGE'):''):serving&&!local?'RIVAL SERVES':s.serveTossed?
         (s.serveCharge<.39?'WAIT':s.serveCharge>.71?'LATE':input.toggleCharge?'TAP NOW':'RELEASE!'):
         (local?'P'+(serving+1)+' · ':'')+(input.toggleCharge?'TAP ':'HOLD ')+key+' TO SERVE');
       const pad=input.padCount>0,page=pad?input.hudPage:0;

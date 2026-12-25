@@ -6,17 +6,17 @@ A controller-first arcade tennis roguelite. This is a clean rebuild from the upl
 
 ## Offline snapshots
 
-Download the raw [playable game](offline/Mayhem-Animated.html) or [animation room](offline/Animation-Room.html) and open it in a browser. Both snapshots embed all required artwork. The playable HTML includes single-stick controls and 160 px player cells. See [QA and integration notes](docs/QA.md) for test results, controls and limitations.
+Download the raw [playable game](offline/Mayhem-Animated.html) or [animation room](offline/Animation-Room.html) and open it in a browser. Both snapshots run locally. Rotate the six characters in Voxel Studio and use the left stick for both movement and aim in matches. See [QA and integration notes](docs/QA.md) for test results, controls and limitations.
 
-The [PNG masters](assets/masters/) are the editable sources for the six characters, stadium, animated spectators and equipment. The runtime uses the smaller [WebP atlases](assets/animations/). The [art study](docs/Art-Study.md) records the earlier design work.
+The geometry, palettes, articulated poses, item previews and camera live in [Voxels.ts](src/render/Voxels.ts). The [PNG masters](assets/masters/) and [atlas viewer](assets/animations/preview.html) preserve the earlier pixel-art edition.
 
 ## Current architecture
 
 - **TypeScript gameplay core** — deterministic 60 Hz fixed-step simulation, court-space ball physics, scoring, opponent behavior, character data, item data and run state.
-- **PixiJS 8.23.0 renderer** — GPU-backed scene graph, custom perspective court renderer, crisp pixel-art textures and hit effects.
+- **PixiJS 8.23.0 renderer** — presents the shared 3D scene as a dynamic texture.
 - **Vite 8.4.4** — browser dev server and production build.
 - **Electron 45.8.2** — Windows/Linux desktop shell using the same web project.
-- **Offline single-file build** — generated from the same TypeScript gameplay core, with a Canvas2D renderer and embedded animation atlases. It runs without CDN access or a local server.
+- **Offline single-file build** — generated from the same TypeScript gameplay core, with procedural 3D geometry projected onto Canvas2D.
 
 The PixiJS version uses the official v8 asynchronous `Application.init()` flow and WebGL renderer preference. WebGL is selected for production stability; WebGPU is not required. See the PixiJS 8 docs: https://pixijs.com/8.x/guides/components/application and https://pixijs.com/8.x/guides/components/renderers.
 
@@ -40,7 +40,7 @@ npm run build
 Outputs:
 
 - `dist/index.html` — modular PixiJS browser build (with its hashed JS/CSS and asset files).
-- `dist/match-point-mayhem-offline.html` — single-file offline build with embedded atlases and the shared TypeScript simulation.
+- `dist/match-point-mayhem-offline.html` — single-file offline build with procedural voxel models and the shared TypeScript simulation.
 
 The offline HTML can be copied to another computer and opened directly in a modern browser. It uses Canvas2D for its standalone renderer so there is no dependency download, server or internet connection required.
 
@@ -108,7 +108,7 @@ In local 1v1 a single gamepad goes to Player 2 alongside keyboard Player 1. Two 
 
 ## Design decisions already confirmed
 
-- Mario Tennis 64 camera composition with Mario Tennis Aces-level effects, translated into a modern pixel-art / 2.5D presentation.
+- Elevated camera behind the baseline and a minimalist voxel stadium.
 - Balanced skill-first rallies; readable land markers and court-space rules.
 - Single-stick movement and aiming; dedicated Drive/Slice/Lob buttons; charge + timing execution.
 - Traditional tennis scoring with short sets in regular tour matches (first to 4 games, win by 2, tiebreak at 3–3); full sets in exhibition and boss encounters. Boss matches are best of five sets. Other matches are best of three.
@@ -123,10 +123,8 @@ This delivery is a **first playable vertical slice**, not the finished commercia
 
 The following systems are still incomplete or placeholder-level and should not be treated as production-ready: complete player-vs-player balancing, the full 70-item content pool and event-hook matrix, advanced adaptive opponent strategy, multi-phase bosses, court hazards for every modifier, complete branching map/shop/training node content, full manual serving faults/let rules, doubles (out of scope), audio soundtrack, save migration, daily seeds and Steam Deck device certification.
 
-## Animation room
+## Voxel Studio
 
-Open [assets/animations/preview.html](assets/animations/preview.html) in a local checkout. Choose a clip, pause, advance a frame or mirror both views. All six characters are available for visual QA here. The playable roster still starts with Rex, Coco and Titan.
-
-The PixiJS and standalone apps sample the same [animation assets](assets/animations/) using [Motion.ts](src/render/Motion.ts). The core emits a per-fighter action and timestamp at legal contact. Sprite timing cannot award a hit. Original uploads remain in assets/references. Run npm run test:smoke after changing the atlas layout or the animation cues. The core build regenerates public/core.js before dev or production use.
+Run `npm run build` and open `dist/Animation-Room.html` to rotate, pause or slow down the models. Character actions use the live simulation clock during matches. The room is a separate demonstration.
 
 Read [AGENTS.md](AGENTS.md) before the four specialist profiles in .github/agents/.

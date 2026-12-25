@@ -46,6 +46,17 @@ async function checkFrames(page){
   console.log('384 distinct player masks and 16 distinct stadium masks');
 }
 
+async function checkStudio(page){
+  await page.goto(pathToFileURL(path.join(root,'dist/Animation-Room.html')).href);
+  await page.click('#rear');
+  for(const clip of ['idle','walk','run','serve','drive','slice','lob','ultimate']){
+    await page.selectOption('#clip',clip);
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(()=>[...document.querySelectorAll('canvas')].filter(c=>
+      c.getContext('2d').getImageData(260,255,1,1).data[3]>0).length),6);
+  }
+  console.log('Voxel studio loaded six models and eight animation selections');
+}
 async function checkPad(page){
   await page.addInitScript(()=>{
     window.qaPad={connected:true,index:0,id:'QA test pad',axes:[0,0,0,0],
@@ -88,7 +99,7 @@ async function checkPad(page){
   const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||undefined});
   try{
     const errors=[];
-    for(const check of [checkFrames,checkPad]){
+    for(const check of [checkFrames,checkStudio,checkPad]){
       const page=await browser.newPage({viewport:{width:1366,height:768}});
       page.setDefaultTimeout(8000);
       page.on('pageerror',e=>errors.push(e.message));
